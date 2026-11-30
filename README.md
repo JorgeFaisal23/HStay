@@ -176,7 +176,7 @@ Tres candados evitan que alguien se salte esto sin darse cuenta:
 ```bash
 npm install
 npm run db:deploy   # aplica las migraciones de prisma/migrations
-npm run db:seed     # carga los datos de demostración
+npm run db:seed     # carga los datos de demostración (en una base con datos pide SEED_ALLOW_WIPE=<nombre de la base>)
 npm run dev         # http://localhost:3000
 ```
 
@@ -394,10 +394,12 @@ gratuito de Render. Producción sigue en el VPS.
 3. El primer arranque aplica las migraciones. Para cargar los datos de
    demostración, copia la **External Database URL** de la base y corre el seed
    desde tu equipo. **El seed borra todo lo que haya en esa base**: revisa que
-   la URL sea la de la demo.
+   la URL sea la de la demo. Sobre una base vacía corre directo; si la base ya
+   tiene datos se niega, salvo que `SEED_ALLOW_WIPE` traiga exactamente el
+   nombre de esa base (en la demo, `apprentas`):
 
    ```powershell
-   $env:DIRECT_URL = "<External Database URL>?sslmode=require"; npm run db:seed; Remove-Item Env:DIRECT_URL
+   $env:DIRECT_URL = "<External Database URL>?sslmode=require"; $env:SEED_ALLOW_WIPE = "apprentas"; npm run db:seed; Remove-Item Env:DIRECT_URL, Env:SEED_ALLOW_WIPE
    ```
 
    Tiene que ser la **External** Database URL: su host termina en
