@@ -15,6 +15,8 @@ import { requireOrgUser } from "@/lib/auth/session";
 import { getAssignableStaff, getTeamTasks, getUnitOptions } from "@/lib/queries/tasks";
 import { daysBetween, dueLabel, relativeDay, shortDate } from "@/lib/format";
 import { startOfToday } from "@/lib/payments";
+import { zonedNow } from "@/lib/clock";
+import { orgTimeZone } from "@/lib/db/org-clock";
 import {
   EXPENSE_STATUS_LABELS,
   EXPENSE_STATUS_TONES,
@@ -29,8 +31,8 @@ function place(unit: { code: string; building: { name: string } }) {
   return `${unit.building.name} · Unidad ${unit.code}`;
 }
 
-function daysFromToday(date: Date) {
-  return daysBetween(startOfToday(), new Date(date.getFullYear(), date.getMonth(), date.getDate()));
+function daysFromToday(date: Date, today: Date) {
+  return daysBetween(today, new Date(date.getFullYear(), date.getMonth(), date.getDate()));
 }
 
 function capitalize(text: string) {
@@ -43,6 +45,8 @@ function capitalize(text: string) {
  */
 export default async function TasksPage() {
   const { db } = await requireOrgUser(["OWNER", "ADMIN"]);
+  const timeZone = await orgTimeZone(db);
+  const today = startOfToday(zonedNow(timeZone));
   const [data, staff, units] = await Promise.all([getTeamTasks(db), getAssignableStaff(db), getUnitOptions(db)]);
   const hasOperations = staff.some((person) => person.role === "OPERATIONS");
 
@@ -144,8 +148,8 @@ export default async function TasksPage() {
                     </p>
                     <p className="text-xs">
                       {task.dueDate
-                        ? `${capitalize(dueLabel(daysFromToday(task.dueDate)))} · ${shortDate(task.dueDate)}`
-                        : `Reportada ${relativeDay(daysFromToday(task.createdAt))} · ${shortDate(task.createdAt)}`}
+                        ? `${capitalize(dueLabel(daysFromToday(task.dueDate, today)))} · ${shortDate(task.dueDate)}`
+                        : `Reportada ${relativeDay(daysFromToday(zonedNow(timeZone, task.createdAt), today))} · ${shortDate(task.createdAt)}`}
                       {task.description ? <span className="text-muted-foreground"> · {task.description}</span> : null}
                     </p>
                   </div>

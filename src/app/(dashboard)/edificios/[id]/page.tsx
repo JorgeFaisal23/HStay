@@ -18,6 +18,7 @@ import { currencyLockReason, getBuildingDetail } from "@/lib/queries/properties"
 import { getOwnerOptions, ownerSinceOptions, statementForBuilding } from "@/lib/queries/owners";
 import { AssignOwnerDialog } from "@/components/owners/assign-owner-dialog";
 import { requireOrgUser } from "@/lib/auth/session";
+import { orgNow } from "@/lib/db/org-clock";
 import { canEdit } from "@/lib/permissions";
 import { periodKey, periodLabel, shortDate } from "@/lib/format";
 import { ConfirmDelete } from "@/components/shared/confirm-delete";
@@ -55,9 +56,10 @@ export default async function BuildingDetailPage({
 
   const editable = canEdit(session.role);
   const { owner, ownerSince } = building;
+  const now = await orgNow(db);
   const [ownerOptions, ownerStatement, currencyLocked] = await Promise.all([
     editable ? getOwnerOptions(db) : [],
-    owner && ownerSince ? statementForBuilding(db, { id: building.id, ownerId: owner.id, ownerSince }) : null,
+    owner && ownerSince ? statementForBuilding(db, { id: building.id, ownerId: owner.id, ownerSince }, now) : null,
     editable ? currencyLockReason(db, building.id) : null,
   ]);
   const occupied = building.units.filter(
@@ -128,7 +130,7 @@ export default async function BuildingDetailPage({
                     ? [...ownerOptions, { id: owner.id, name: owner.name }]
                     : ownerOptions
                 }
-                months={ownerSinceOptions()}
+                months={ownerSinceOptions(now)}
               />
             ) : null}
           </div>

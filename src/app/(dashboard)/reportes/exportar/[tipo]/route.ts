@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { requireOrgUser } from "@/lib/auth/session";
+import { orgNow } from "@/lib/db/org-clock";
 import { requireCurrentOrg } from "@/lib/org";
 import { inputDate, periodKey } from "@/lib/format";
 import { buildExport, EXPORTS, isExportKind } from "@/lib/queries/exports";
@@ -25,12 +26,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!isExportKind(tipo)) return new Response("Reporte no encontrado.", { status: 404 });
 
   const mes = request.nextUrl.searchParams.get("mes");
-  const period = mes && PERIOD.test(mes) ? mes : periodKey(new Date());
+  const now = await orgNow(db);
+  const period = mes && PERIOD.test(mes) ? mes : periodKey(now);
 
   const csv = await buildExport(db, tipo, period);
   await logAction(db, session.sub, "Exportación de reporte", "Report", undefined, `${EXPORTS[tipo].title}${EXPORTS[tipo].monthly ? ` · ${period}` : ""}`);
 
-  const name = EXPORTS[tipo].monthly ? `${tipo}-${period}.csv` : `${tipo}-${inputDate(new Date())}.csv`;
+  const name = EXPORTS[tipo].monthly ? `${tipo}-${period}.csv` : `${tipo}-${inputDate(now)}.csv`;
   return new Response(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

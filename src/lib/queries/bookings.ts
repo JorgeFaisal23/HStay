@@ -1,5 +1,6 @@
 import type { OrgDb } from "@/lib/db/scoped";
 import { inputDate, toNumber } from "@/lib/format";
+import { orgNow } from "@/lib/db/org-clock";
 
 /** Cuántas reservas muestra la lista como máximo; arriba de eso, afinar filtros. */
 export const BOOKINGS_LIMIT = 300;
@@ -31,7 +32,7 @@ function day(value: string) {
  */
 export async function getBookings(db: OrgDb, filters: BookingFilters) {
   const q = filters.q?.trim();
-  const from = filters.from ?? inputDate(new Date());
+  const from = filters.from ?? inputDate(await orgNow(db));
 
   // El límite de propiedades (Captura) se suma a todo lo demás con AND, así
   // ni la búsqueda por id ni el filtro de propiedad pueden saltárselo.

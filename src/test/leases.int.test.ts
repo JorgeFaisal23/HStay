@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { periodKey } from "@/lib/format";
 import { createOrgFixture, deleteOrgFixtures, type OrgFixture } from "@/test/fixtures";
+import { DEFAULT_TIME_ZONE, zonedNow } from "@/lib/clock";
 
 /** Ciclo del contrato, barrido de vencimientos, pagos parciales y límites del plan. */
 
@@ -183,7 +184,8 @@ describe("terminar, renovar y cancelar", () => {
         amount: 5000,
       },
     });
-    const today = new Date();
+    // "Hoy" de la arrendadora (zona predeterminada), no del servidor.
+    const today = zonedNow(DEFAULT_TIME_ZONE);
     const pad = (n: number) => String(n).padStart(2, "0");
     const todayInput = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
 

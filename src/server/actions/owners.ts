@@ -8,6 +8,7 @@ import type { OrgDb } from "@/lib/db/scoped";
 import { money, periodKey, periodLabel, periodToDate, toNumber } from "@/lib/format";
 import { startOfToday, toCents } from "@/lib/payments";
 import { statementForBuilding } from "@/lib/queries/owners";
+import { orgNow } from "@/lib/db/org-clock";
 import type { ActionResult } from "@/lib/action-result";
 import { userQuotaErrorFor } from "@/server/user-quota";
 import { deliverAccess, unusablePasswordHash } from "@/server/auth/access";
@@ -159,7 +160,7 @@ export async function assignBuildingOwner(input: {
   }
 
   if (!since) return { error: "Elige desde qué mes se le rinden cuentas." };
-  if (since > periodKey(new Date())) return { error: "El inicio de cuentas no puede ser un mes futuro." };
+  if (since > periodKey(await orgNow(db))) return { error: "El inicio de cuentas no puede ser un mes futuro." };
 
   const owner = await findOwner(db, ownerId);
   if (!owner || !owner.active) return { error: "No se encontró al propietario." };
@@ -221,7 +222,8 @@ export async function recordOwnerPayout(input: {
 
   const [year, month, day] = data.paidOn.split("-").map(Number);
   const paidOn = new Date(year, month - 1, day);
-  if (paidOn > startOfToday()) return { error: "La fecha de la entrega no puede ser futura." };
+  const now = await orgNow(db);
+  if (paidOn > startOfToday(now)) return { error: "La fecha de la entrega no puede ser futura." };
 
   const building = await db.building.findUnique({
     where: { id: data.buildingId },
@@ -236,7 +238,7 @@ export async function recordOwnerPayout(input: {
 
   const result = await db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`payout:${building.id}`}))`;
-    const { pending } = await statementForBuilding(tx, { id: building.id, ownerId, ownerSince });
+    const { pending } = await statementForBuilding(tx, { id: building.id, ownerId, ownerSince }, now);
     if (toCents(data.amount) > toCents(pending)) {
       return {
         error:

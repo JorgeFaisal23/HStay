@@ -1,6 +1,7 @@
 import type { OrgDb } from "@/lib/db/scoped";
 import { periodKey, toNumber, daysBetween } from "@/lib/format";
 import { ACCOUNT_CURRENCY, accountCurrency, totalByCurrency } from "@/lib/currency";
+import { orgNow } from "@/lib/db/org-clock";
 
 /**
  * Consultas del resumen. Todo el cálculo vive aquí para que la página solo se
@@ -10,7 +11,7 @@ import { ACCOUNT_CURRENCY, accountCurrency, totalByCurrency } from "@/lib/curren
 const DAYS_BEFORE_EXPIRY_WARNING = 60;
 
 export async function getDashboardData(db: OrgDb) {
-  const now = new Date();
+  const now = await orgNow(db);
   const period = periodKey(now);
 
   const [units, rentCharges, serviceCharges, leases, upcomingBookings, serviceAccounts] =

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { requireOrgUser } from "@/lib/auth/session";
+import { orgNow } from "@/lib/db/org-clock";
 import { canEdit } from "@/lib/permissions";
 import { getPaymentsBoard } from "@/lib/queries/payments";
 import {
@@ -47,8 +48,9 @@ export default async function PaymentsPage({
   const { session, db } = await requireOrgUser(["OWNER", "ADMIN"]);
   const { mes } = await searchParams;
 
-  const periods = recentPeriods(12);
-  const period = mes && periods.includes(mes) ? mes : periodKey(new Date());
+  const now = await orgNow(db);
+  const periods = recentPeriods(12, now);
+  const period = mes && periods.includes(mes) ? mes : periodKey(now);
 
   const board = await getPaymentsBoard(db, period);
   const editable = canEdit(session.role);

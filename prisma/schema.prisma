@@ -57,7 +57,11 @@ model Organization {
   /// Usuarios contratados: cuentas activas que puede tener (dueño, equipo e
   /// inquilinos). Solo lo fija la plataforma; el software se cobra por usuario.
   maxUsers           Int
-  /// Última vez que corrió el barrido de vencimientos (src/lib/sweep.ts).
+  /// Zona horaria IANA de la arrendadora. Decide qué día es "hoy" para ella:
+  /// vencimientos, pendientes, periodo actual (src/lib/clock.ts). El servidor
+  /// corre en UTC y las fechas se siguen guardando igual.
+  timeZone           String       @default("America/Mexico_City")
+  /// Última vez que corrió el barrido de vencimientos (src/lib/db/sweep.ts).
   lastSweepAt        DateTime?
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt

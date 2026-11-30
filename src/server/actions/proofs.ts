@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireOrgUserAction } from "@/lib/auth/session";
 import { money, periodLabel, toNumber } from "@/lib/format";
 import { remainingOf, startOfToday, toCents } from "@/lib/payments";
+import { orgNow } from "@/lib/db/org-clock";
 import { PAYMENT_METHODS } from "@/lib/payment-methods";
 import { logAction } from "@/server/actions/audit";
 import { parseDateInput } from "@/server/actions/lease-rules";
@@ -64,7 +65,7 @@ export async function submitPaymentProof(input: {
 
   const paidOn = parseDateInput(data.paidOn);
   if (Number.isNaN(paidOn.getTime())) return { error: "Indica cuándo pagaste." };
-  const tomorrow = new Date(startOfToday());
+  const tomorrow = new Date(startOfToday(await orgNow(db)));
   tomorrow.setDate(tomorrow.getDate() + 1);
   if (paidOn >= tomorrow) return { error: "La fecha de pago no puede ser futura." };
 

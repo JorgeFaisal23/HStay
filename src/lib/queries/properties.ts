@@ -1,6 +1,7 @@
 import type { OrgDb } from "@/lib/db/scoped";
 import type { StayRates } from "@/lib/rates";
 import { toNumber, periodKey } from "@/lib/format";
+import { orgNow } from "@/lib/db/org-clock";
 
 /**
  * Consultas de propiedades. Devuelven objetos planos (Decimal ya convertido a
@@ -30,7 +31,7 @@ export async function currencyLockReason(db: OrgDb, buildingId: string): Promise
 }
 
 export async function getBuildingsOverview(db: OrgDb) {
-  const now = new Date();
+  const now = await orgNow(db);
   const period = periodKey(now);
 
   const buildings = await db.building.findMany({
@@ -104,7 +105,7 @@ export async function getBuildingsOverview(db: OrgDb) {
 }
 
 export async function getBuildingDetail(db: OrgDb, buildingId: string) {
-  const now = new Date();
+  const now = await orgNow(db);
 
   const building = await db.building.findUnique({
     where: { id: buildingId },
@@ -176,7 +177,7 @@ export async function getBuildingDetail(db: OrgDb, buildingId: string) {
 }
 
 export async function getUnitDetail(db: OrgDb, unitId: string) {
-  const now = new Date();
+  const now = await orgNow(db);
 
   const unit = await db.unit.findUnique({
     where: { id: unitId },

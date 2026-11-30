@@ -1,6 +1,7 @@
 import type { OrgDb } from "@/lib/db/scoped";
 import { toNumber, periodKey, periodToDate, shiftPeriod, periodShortLabel } from "@/lib/format";
 import { CURRENCIES, type Currency } from "@/lib/currency";
+import { orgNow } from "@/lib/db/org-clock";
 
 /**
  * Datos de la sección Premium de reportes.
@@ -17,7 +18,7 @@ export async function getReportsData(db: OrgDb, months = 6, requested?: Currency
     requested && currencies.includes(requested) ? requested : (currencies[0] ?? "MXN");
   const inCurrency = { building: { currency } };
 
-  const current = periodKey(new Date());
+  const current = periodKey(await orgNow(db));
   const periods = Array.from({ length: months }, (_, i) =>
     shiftPeriod(current, -(months - 1 - i)),
   );

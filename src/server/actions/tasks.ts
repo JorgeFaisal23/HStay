@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireOrgUserAction } from "@/lib/auth/session";
 import { money } from "@/lib/format";
 import { startOfToday } from "@/lib/payments";
+import { orgNow } from "@/lib/db/org-clock";
 import type { OrgDb } from "@/lib/db/scoped";
 import type { ActionResult } from "@/lib/action-result";
 import { unitExists } from "@/lib/db/guards";
@@ -115,7 +116,7 @@ export async function reportRepairFromPortal(input: {
   const [lease, booking] = await Promise.all([
     db.lease.findFirst({ where: { tenantId: session.sub, status: "ACTIVE" }, select: { unitId: true } }),
     db.booking.findFirst({
-      where: { guestUserId: session.sub, status: "CONFIRMED", checkOut: { gte: startOfToday() } },
+      where: { guestUserId: session.sub, status: "CONFIRMED", checkOut: { gte: startOfToday(await orgNow(db)) } },
       orderBy: { checkIn: "asc" },
       select: { unitId: true },
     }),

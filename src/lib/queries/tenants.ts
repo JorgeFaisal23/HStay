@@ -1,9 +1,10 @@
 import type { OrgDb } from "@/lib/db/scoped";
 import { toNumber, daysBetween, periodKey } from "@/lib/format";
+import { orgNow } from "@/lib/db/org-clock";
 
 /** Listado de inquilinos con el estado de su contrato y de su último pago. */
 export async function getTenants(db: OrgDb) {
-  const now = new Date();
+  const now = await orgNow(db);
   const period = periodKey(now);
 
   const tenants = await db.user.findMany({
@@ -63,6 +64,7 @@ export async function getTenants(db: OrgDb) {
 }
 
 export async function getTenantDetail(db: OrgDb, tenantId: string) {
+  const now = await orgNow(db);
   const tenant = await db.user.findFirst({
     where: { id: tenantId, role: "TENANT" },
     select: {
@@ -143,7 +145,7 @@ export async function getTenantDetail(db: OrgDb, tenantId: string) {
           depositAmount: toNumber(activeLease.depositAmount),
           paymentDay: activeLease.paymentDay,
           currency: activeLease.unit.building.currency,
-          daysLeft: daysBetween(new Date(), activeLease.endDate),
+          daysLeft: daysBetween(now, activeLease.endDate),
           unit: {
             id: activeLease.unit.id,
             code: activeLease.unit.code,
