@@ -9,6 +9,9 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/) 
 
 ## [Sin publicar]
 
+### Añadido
+- **Integración continua** (`.github/workflows/ci.yml`): cada PR y cada push a `develop` o `main` corre lint, tipos, pruebas unitarias, pruebas de integración contra PostgreSQL 18 y build, con Node 24 como la imagen de producción.
+
 ## [0.15.0] - 2026-10-31
 
 ### Añadido
