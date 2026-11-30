@@ -1,0 +1,89 @@
+# Integración continua: cada PR y cada push a develop o main pasa por lint,
+# tipos, pruebas unitarias, pruebas de integración contra PostgreSQL y build.
+# Mismas versiones que producción: Node 24 (Dockerfile) y PostgreSQL 18
+# (docker-compose.yml).
+
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Lint, tipos, pruebas y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: apprentas_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Base de las pruebas de integración. DATABASE_URL debe ser distinta
+      # (src/test/test-database.ts lo exige); no se usa en CI.
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/apprentas_test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/apprentas_ci_sin_uso
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/apprentas_ci_sin_uso
+      AUTH_SECRET: solo-para-ci-no-es-un-secreto-real-0123456789
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      # Falla con avisos críticos en dependencias de producción. Quedan avisos
+      # altos sin versión corregida (effect vía @prisma/config, solo en el CLI
+      # de migraciones); subir a --audit-level=high cuando Prisma los resuelva.
+      - name: Auditoría de dependencias
+        run: npm audit --omit=dev --audit-level=critical
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tipos
+        run: npx tsc --noEmit
+
+      - name: Pruebas unitarias
+        run: npm test
+
+      - name: Pruebas de integración
+        run: npm run test:int
+
+      - name: Caché del build de Next
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**/*.ts', 'src/**/*.tsx') }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Build
+        run: npm run build

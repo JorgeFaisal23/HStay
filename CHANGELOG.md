@@ -9,6 +9,12 @@ y este proyecto se adhiere a [Semantic Versioning](https://semver.org/lang/es/) 
 
 ## [Sin publicar]
 
+### Añadido
+- **Integración continua** (`.github/workflows/ci.yml`): cada PR y cada push a `develop` o `main` corre lint, tipos, pruebas unitarias, pruebas de integración contra PostgreSQL 18 y build, con Node 24 como la imagen de producción. También corre `npm audit` y falla con avisos críticos en dependencias de producción.
+
+### Seguridad
+- Dependencias actualizadas por avisos de seguridad: Next.js 16.3.4 → 16.4.6 (incluye avisos críticos de ejecución remota de código y de denegación de servicio en Server Actions), `eslint-config-next` 16.4.6, zod 4.6.7, Prisma, `@prisma/client` y `@prisma/adapter-pg` 7.10.1 (también en la imagen de Docker) y nodemailer 7 → 10. `shadcn` pasa a `devDependencies` (es una CLI; solo su CSS se usa al compilar). Avisos en producción: de 26 (2 críticos) a 3 altos, todos de `effect` vía `@prisma/config` del CLI de Prisma, sin versión corregida todavía.
+
 ## [0.15.0] - 2026-10-31
 
 ### Añadido

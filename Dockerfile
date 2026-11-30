@@ -12,7 +12,7 @@
 #            aplica las migraciones pendientes (docker-entrypoint.sh).
 
 ARG NODE_VERSION=24
-ARG PRISMA_VERSION=7.10.0
+ARG PRISMA_VERSION=7.10.1
 
 # ------------------------------------------------------------------ builder
 FROM node:${NODE_VERSION}-bookworm-slim AS builder
