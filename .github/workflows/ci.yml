@@ -59,6 +59,12 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      # Falla con avisos críticos en dependencias de producción. Quedan avisos
+      # altos sin versión corregida (effect vía @prisma/config, solo en el CLI
+      # de migraciones); subir a --audit-level=high cuando Prisma los resuelva.
+      - name: Auditoría de dependencias
+        run: npm audit --omit=dev --audit-level=critical
+
       - name: Lint
         run: npm run lint
 
