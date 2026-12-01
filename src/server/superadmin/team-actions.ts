@@ -29,7 +29,10 @@ import type { ActionResult } from "@/lib/action-result";
  *   de su propio acceso, así una sesión robada no puede adivinarla.
  * - Nadie actúa sobre sí mismo (para eso está Mi cuenta) ni sobre otro dueño
  *   técnico (primero se le quita de la variable de entorno).
- * - Cada movimiento queda en la bitácora de plataforma (organizationId nulo).
+ * - Cada movimiento queda en la bitácora de plataforma (organizationId nulo),
+ *   en la misma transacción que el cambio. También los fallos de contraseña.
+ * - Desactivar, cerrar sesión o dar acceso nuevo cierran su modo soporte
+ *   abierto y anulan sus enlaces sin usar.
  */
 
 const STEP_UP_MISSING = "Escribe tu contraseña para confirmar.";
@@ -49,27 +52,36 @@ async function confirmPassword(owner: OwnerSession, password: unknown): Promise<
   });
   if (!(await bcrypt.compare(password, user.passwordHash))) {
     await registerFailure(key, LIMITS.email);
+    // Un intento con una sesión robada también debe dejar rastro.
+    await teamLog(owner.sub, owner.sub, "confirmación de contraseña fallida en Equipo", owner.ownerEmail).catch(
+      (error) => console.error("No se pudo registrar en la bitácora:", error),
+    );
     return "Tu contraseña no es correcta.";
   }
   await clearFailures(key);
   return null;
 }
 
-async function logTeamAction(actorId: string, targetId: string, action: string, detail: string) {
-  try {
-    await prisma.auditLog.create({
-      data: {
-        organizationId: null,
-        userId: actorId,
-        action: `Plataforma: ${action}`,
-        entity: "User",
-        entityId: targetId,
-        detail,
-      },
-    });
-  } catch (error) {
-    console.error("No se pudo registrar en la bitácora:", error);
-  }
+/** Fila de la bitácora de plataforma; va en la misma transacción que el cambio. */
+function teamLog(actorId: string, targetId: string, action: string, detail: string) {
+  return prisma.auditLog.create({
+    data: {
+      organizationId: null,
+      userId: actorId,
+      action: `Plataforma: ${action}`,
+      entity: "User",
+      entityId: targetId,
+      detail,
+    },
+  });
+}
+
+/** Cierra el modo soporte que tenga abierto (si lo hay). */
+function endOpenSupport(superadminId: string) {
+  return prisma.supportSession.updateMany({
+    where: { superadminId, endedAt: null },
+    data: { endedAt: new Date(), endReason: "MANUAL" },
+  });
 }
 
 function refresh() {
@@ -111,6 +123,8 @@ const createSchema = z.object({
   email: z.string().trim().toLowerCase().email("Escribe un correo válido."),
 });
 
+const EMAIL_TAKEN = "Ese correo ya tiene una cuenta en la plataforma.";
+
 export type CreateSuperadminResult = ActionResult & { delivery?: AccessDelivery };
 
 /** Alta de un superadministrador: recibe un enlace por correo o una contraseña temporal. */
@@ -130,27 +144,42 @@ export async function createSuperadmin(
   if (stepUp) return { error: stepUp };
 
   if (await isEmailInUse(parsed.data.email)) {
-    return { error: "Ese correo ya tiene una cuenta en la plataforma." };
+    return { error: EMAIL_TAKEN };
   }
 
-  const user = await prisma.user.create({
-    data: {
-      email: parsed.data.email,
-      name: parsed.data.name,
-      role: "SUPERADMIN",
-      organizationId: null,
-      passwordHash: await unusablePasswordHash(),
-    },
-    select: { id: true },
-  });
-  const delivery = await deliverAccess(user.id, "INVITE");
-
-  await logTeamAction(
-    owner.sub,
-    user.id,
-    "alta de superadministrador",
-    `${describe(parsed.data)} · acceso por ${delivery.method === "email" ? "correo" : "contraseña temporal"}`,
-  );
+  let userId: string;
+  try {
+    userId = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email: parsed.data.email,
+          name: parsed.data.name,
+          role: "SUPERADMIN",
+          organizationId: null,
+          passwordHash: await unusablePasswordHash(),
+        },
+        select: { id: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          organizationId: null,
+          userId: owner.sub,
+          action: "Plataforma: alta de superadministrador",
+          entity: "User",
+          entityId: user.id,
+          detail: describe(parsed.data),
+        },
+      });
+      return user.id;
+    });
+  } catch (error) {
+    // Dos altas simultáneas con el mismo correo: la segunda choca con el índice único.
+    if (typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002") {
+      return { error: EMAIL_TAKEN };
+    }
+    throw error;
+  }
+  const delivery = await deliverAccess(userId, "INVITE");
 
   refresh();
   return { ok: true, delivery };
@@ -177,7 +206,6 @@ export async function setSuperadminActive(
   if (stepUp) return { error: stepUp };
   if (target.active === active) return { ok: true };
 
-  const now = new Date();
   await prisma.$transaction([
     prisma.user.update({
       where: { id: target.id },
@@ -186,18 +214,17 @@ export async function setSuperadminActive(
     ...(active
       ? []
       : [
-          prisma.supportSession.updateMany({
-            where: { superadminId: target.id, endedAt: null },
-            data: { endedAt: now, endReason: "MANUAL" },
-          }),
+          endOpenSupport(target.id),
+          // Un enlace pendiente no debe volver a servir si se le reactiva.
+          prisma.authToken.deleteMany({ where: { userId: target.id, usedAt: null } }),
         ]),
+    teamLog(
+      owner.sub,
+      target.id,
+      active ? "reactivación de superadministrador" : "desactivación de superadministrador",
+      describe(target),
+    ),
   ]);
-  await logTeamAction(
-    owner.sub,
-    target.id,
-    active ? "reactivación de superadministrador" : "desactivación de superadministrador",
-    describe(target),
-  );
 
   refresh();
   return { ok: true };
@@ -217,8 +244,12 @@ export async function resetSuperadminAccess(
   const stepUp = await confirmPassword(owner, currentPassword);
   if (stepUp) return { error: stepUp };
 
+  // La bitácora va antes: si la entrega fallara, mejor un registro de más que uno de menos.
+  await prisma.$transaction([
+    endOpenSupport(target.id),
+    teamLog(owner.sub, target.id, "nuevo acceso de superadministrador", describe(target)),
+  ]);
   const delivery = await deliverAccess(target.id, "RESET");
-  await logTeamAction(owner.sub, target.id, "nuevo acceso de superadministrador", describe(target));
 
   refresh();
   return { ok: true, delivery };
@@ -231,8 +262,11 @@ export async function forceSuperadminLogout(userId: string): Promise<ActionResul
   if (!found.target) return { error: found.error };
   const { target } = found;
 
-  await prisma.user.update({ where: { id: target.id }, data: { currentSessionId: null } });
-  await logTeamAction(owner.sub, target.id, "cierre de sesión de superadministrador", describe(target));
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: target.id }, data: { currentSessionId: null } }),
+    endOpenSupport(target.id),
+    teamLog(owner.sub, target.id, "cierre de sesión de superadministrador", describe(target)),
+  ]);
 
   refresh();
   return { ok: true };

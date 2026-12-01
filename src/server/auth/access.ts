@@ -18,7 +18,7 @@ import { linkBase } from "./links";
  *   una vez a quien hizo el alta, para entregarla en persona. Al entrar con
  *   ella se pide cambiarla.
  *
- * En ambos casos la contraseña anterior y la sesión abierta dejan de servir:
+ * En ambos casos la contraseña anterior, los enlaces sin usar y la sesión abierta dejan de servir:
  * quien restablece una cuenta suele hacerlo porque algo salió mal con ella.
  *
  * Quien llama ya verificó que el usuario le pertenece (misma arrendadora o
@@ -53,6 +53,10 @@ export async function deliverAccess(
     throw new Error("La cuenta no tiene correo: agrégalo antes de darle acceso.");
   }
   const email = user.email;
+
+  // Cualquier enlace anterior sin usar (invitación o restablecimiento) deja de
+  // servir: quien recibe un acceso nuevo no debe poder entrar con uno viejo.
+  await prisma.authToken.deleteMany({ where: { userId, usedAt: null } });
 
   const base = isMailConfigured() ? await linkBase() : null;
   if (base) {

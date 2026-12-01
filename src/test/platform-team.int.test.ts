@@ -136,6 +136,11 @@ describe("alta de superadministradores", () => {
 
     const throttle = await prisma.loginThrottle.findUnique({ where: { key: throttleKey("email", ownerEmail) } });
     expect(throttle?.failures).toBe(1);
+    // El intento fallido queda en la bitácora de plataforma.
+    const failed = await prisma.auditLog.findFirst({
+      where: { userId: ownerId, organizationId: null, action: { contains: "contraseña fallida" } },
+    });
+    expect(failed).not.toBeNull();
   });
 
   it("crea la cuenta, le da acceso y la registra en la bitácora", async () => {
@@ -212,6 +217,51 @@ describe("control de cuentas de superadministrador", () => {
     const tenant = await prisma.user.findUniqueOrThrow({ where: { id: fixture.tenant.id } });
     expect(tenant.active).toBe(true);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: otherOwnerId } })).active).toBe(true);
+  });
+
+  it("el acceso nuevo y la desactivación anulan los enlaces pendientes", async () => {
+    await actAsOwner();
+    const pending = () =>
+      prisma.authToken.count({ where: { userId: staffId, usedAt: null } });
+    const link = (purpose: "INVITE" | "RESET") =>
+      prisma.authToken.create({
+        data: {
+          userId: staffId,
+          purpose,
+          tokenHash: randomUUID(),
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        },
+      });
+
+    await link("INVITE");
+    // Sin SMTP la entrega es contraseña temporal: aun así el enlace viejo cae.
+    expect((await resetSuperadminAccess(staffId, OWNER_PASSWORD)).ok).toBe(true);
+    expect(await pending()).toBe(0);
+
+    await link("INVITE");
+    await link("RESET");
+    expect(await setSuperadminActive(staffId, false, OWNER_PASSWORD)).toEqual({ ok: true });
+    expect(await pending()).toBe(0);
+    expect(await setSuperadminActive(staffId, true, OWNER_PASSWORD)).toEqual({ ok: true });
+  });
+
+  it("cerrar sesión también cierra su modo soporte abierto", async () => {
+    const support = await prisma.supportSession.create({
+      data: {
+        organizationId: fixture.organizationId,
+        superadminId: staffId,
+        reason: "Prueba de cierre",
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    });
+    await actAsOwner();
+    expect(await forceSuperadminLogout(staffId)).toEqual({ ok: true });
+    const ended = await prisma.supportSession.findUniqueOrThrow({ where: { id: support.id } });
+    expect(ended.endReason).toBe("MANUAL");
+    const log = await prisma.auditLog.findFirst({
+      where: { entityId: staffId, action: "Plataforma: cierre de sesión de superadministrador" },
+    });
+    expect(log?.userId).toBe(ownerId);
   });
 
   it("da un acceso nuevo y cierra la sesión", async () => {
