@@ -98,7 +98,9 @@ export async function submitPaymentProof(input: {
       data: {
         organizationId: orgId,
         rentChargeId: data.chargeId,
-        submittedById: session.actorId,
+        // El comprobante es del inquilino (nombre en "Hoy", ficha que se
+        // revalida); quién lo envió de verdad, si fue soporte, lo dice la bitácora.
+        submittedById: session.sub,
         amount: data.amount,
         method: data.method,
         reference: data.reference || null,

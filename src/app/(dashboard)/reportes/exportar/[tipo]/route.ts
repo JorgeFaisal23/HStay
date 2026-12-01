@@ -30,7 +30,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const period = mes && PERIOD.test(mes) ? mes : periodKey(now);
 
   const csv = await buildExport(db, tipo, period);
-  await logAction(db, session.sub, "Exportación de reporte", "Report", undefined, `${EXPORTS[tipo].title}${EXPORTS[tipo].monthly ? ` · ${period}` : ""}`);
+  await logAction(db, session.actorId, "Exportación de reporte", "Report", undefined, `${EXPORTS[tipo].title}${EXPORTS[tipo].monthly ? ` · ${period}` : ""}`);
 
   const name = EXPORTS[tipo].monthly ? `${tipo}-${period}.csv` : `${tipo}-${inputDate(now)}.csv`;
   return new Response(csv, {

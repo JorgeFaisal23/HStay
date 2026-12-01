@@ -93,6 +93,28 @@ describe("aislamiento entre arrendadoras", () => {
     expect(missing).toEqual([]);
   });
 
+  it("la bitácora firma con quien actúa de verdad (actorId), no con la persona suplantada", () => {
+    // En modo soporte `session.sub` es la persona como la que se entra; el
+    // autor es `session.actorId`. Vale para acciones y Route Handlers.
+    const offenders = walk(SRC)
+      .map(rel)
+      .filter((file) => !file.startsWith("src/test/") && !file.endsWith(".test.ts"))
+      .filter((file) => /logAction\(\s*[^,]+,\s*session\.sub\b/.test(readFileSync(join(ROOT, file), "utf8")));
+    expect(offenders).toEqual([]);
+  });
+
+  it("los campos de autoría del equipo firman con actorId", () => {
+    // reportedById de un reporte del inquilino y submittedById de su comprobante
+    // son la parte del dominio (el inquilino): esos sí usan session.sub.
+    const offenders = walk(SRC)
+      .map(rel)
+      .filter((file) => !file.startsWith("src/test/") && !file.endsWith(".test.ts"))
+      .filter((file) =>
+        /(recordedById|reviewedById|doneById|createdById)\s*:\s*session\.sub\b/.test(readFileSync(join(ROOT, file), "utf8")),
+      );
+    expect(offenders).toEqual([]);
+  });
+
   it("las acciones públicas siguen siendo solo esas", () => {
     const source = readFileSync(join(SRC, "server", "auth", "public-actions.ts"), "utf8");
     const exported = [...source.matchAll(/^export async function (\w+)/gm)].map((m) => m[1]);

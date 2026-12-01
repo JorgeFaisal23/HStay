@@ -262,7 +262,7 @@ describe("Solo ver", () => {
 });
 
 describe("como inquilino, con Ver y editar", () => {
-  it("usa los datos del inquilino y firma como superadministrador", async () => {
+  it("el reporte es del inquilino y la bitácora firma como superadministrador", async () => {
     await enter(a, { userId: a.tenant.id, access: "EDIT" });
     const result = await reportRepairFromPortal({ title: "Fuga en la cocina" });
     expect(result.error).toBeUndefined();
@@ -270,7 +270,11 @@ describe("como inquilino, con Ver y editar", () => {
     // La unidad sale del contrato del inquilino suplantado.
     const task = await prisma.task.findFirstOrThrow({ where: { organizationId: a.organizationId, title: "Fuga en la cocina" } });
     expect(task.unitId).toBe(a.unit.id);
-    expect(task.reportedById).toBe(superId);
+    // La parte del dominio es el inquilino: así lo ve en "Mis reportes".
+    expect(task.reportedById).toBe(a.tenant.id);
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { organizationId: a.organizationId, entityId: task.id } });
+    expect(log.userId).toBe(superId);
+    await prisma.auditLog.delete({ where: { id: log.id } });
     await prisma.task.delete({ where: { id: task.id } });
   });
 });

@@ -132,7 +132,9 @@ export async function reportRepairFromPortal(input: {
       title: parsed.data.title,
       description: parsed.data.description || null,
       reportPhotoUrl: parsed.data.photoUrl || null,
-      reportedById: session.actorId,
+      // El reporte es del inquilino (así aparece en "Mis reportes"); quién lo
+      // escribió de verdad, si fue soporte, lo dice la bitácora.
+      reportedById: session.sub,
     },
     select: { id: true },
   });
