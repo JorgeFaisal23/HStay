@@ -42,7 +42,7 @@ services:
       - key: NEXT_PUBLIC_APP_TAGLINE
         value: Administración de rentas
       - key: NEXT_PUBLIC_APP_COLOR
-        value: "#12263F"
+        value: "#6D28D9"
       # URL pública (https://<servicio>.onrender.com). Se conoce al crear el
       # servicio; Render la pide en el primer despliegue.
       - key: NEXT_PUBLIC_APP_URL

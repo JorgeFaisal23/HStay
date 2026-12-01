@@ -1,3 +1,5 @@
+> **Archivado el 2026-11-30.** Este plan quedó desactualizado: B-05 (propietarios) y el logo (B-09) salieron en v0.11.0, y no registra v0.12.0 a v0.15.0. Se conserva como historial de las decisiones de la fase. Los pendientes vivos (B-06, B-07, B-08, B-10, B-11, B-12 y los transferibles técnicos) están en [GitHub Issues](https://github.com/JorgeFaisal23/HStay/issues) (#2 a #19); las reglas vigentes, en [`docs/dominio.md`](../dominio.md); las decisiones de arquitectura, en [`docs/decisiones/`](../decisiones/). No se edita.
+
 # Plan temporal de ejecución — Observaciones HStay
 
 > Memoria operativa de una fase acotada. No sustituye a `DESIGN.md`, `CHANGELOG.md` ni al README.

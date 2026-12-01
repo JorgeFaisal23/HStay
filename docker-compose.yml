@@ -29,7 +29,7 @@ services:
       args:
         NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-HStay}
         NEXT_PUBLIC_APP_TAGLINE: ${NEXT_PUBLIC_APP_TAGLINE:-Administración de rentas}
-        NEXT_PUBLIC_APP_COLOR: ${NEXT_PUBLIC_APP_COLOR:-#12263F}
+        NEXT_PUBLIC_APP_COLOR: ${NEXT_PUBLIC_APP_COLOR:-#6D28D9}
         NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-}
     image: apprentas:latest
     restart: unless-stopped

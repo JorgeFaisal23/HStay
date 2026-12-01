@@ -54,7 +54,10 @@ next-env.d.ts
 Thumbs.db
 
 # AI assistant artifacts
-.claude/
+# .claude/ se ignora salvo las skills versionadas (docs/decisiones/008-skill-impeccable.md)
+.claude/*
+!.claude/skills/
+.claude/skills/impeccable/scripts/bin/
 .windsurf/
 .agents/
 skills-lock.json

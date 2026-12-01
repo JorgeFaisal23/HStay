@@ -55,6 +55,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Código generado por Prisma.
     "src/generated/**",
+    // Skills de agentes versionadas (código de terceros, no de la app).
+    ".claude/**",
   ]),
 ]);
 
