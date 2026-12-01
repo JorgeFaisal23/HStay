@@ -43,11 +43,18 @@ export const TIME_ZONE_GROUPS: { label: string; zones: { id: string; label: stri
   },
 ];
 
-const LABELS = new Map(TIME_ZONE_GROUPS.flatMap((g) => g.zones.map((z) => [z.id, `${g.label} · ${z.label}`] as const)));
+const LABELS = new Map(
+  TIME_ZONE_GROUPS.flatMap((g) => g.zones.map((z) => [z.id, g.label === "Otros" ? z.label : `${g.label}: ${z.label}`] as const)),
+);
 
-/** Nombre para mostrar: el de la lista, o el identificador tal cual. */
+/** Nombre para mostrar, con el país ("México: Centro (…)"); fuera de la lista, el identificador. */
 export function timeZoneLabel(id: string) {
   return LABELS.get(id) ?? id.replaceAll("_", " ");
+}
+
+/** Versión corta, sin las ciudades de ejemplo: "México: Centro". */
+export function timeZoneShortLabel(id: string) {
+  return timeZoneLabel(id).replace(/\s*\(.*\)$/, "");
 }
 
 /** Grupos para el selector; agrega `current` si es válida y no está en la lista. */

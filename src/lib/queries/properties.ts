@@ -178,7 +178,9 @@ export async function getBuildingDetail(db: OrgDb, buildingId: string) {
 }
 
 export async function getUnitDetail(db: OrgDb, unitId: string) {
-  const now = await orgNow(db);
+  // La hora de la propiedad de la unidad (si la unidad no existe, da igual).
+  const buildingId = (await db.unit.findUnique({ where: { id: unitId }, select: { buildingId: true } }))?.buildingId;
+  const now = await buildingNow(db, buildingId);
 
   const unit = await db.unit.findUnique({
     where: { id: unitId },

@@ -3,7 +3,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Field, NativeSelect } from "@/components/shared/form-field";
 import { TimeZoneSelect } from "@/components/shared/time-zone-select";
 import { CURRENCIES, CURRENCY_LABELS, type Currency } from "@/lib/currency";
-import { timeZoneLabel } from "@/lib/time-zones";
+import { timeZoneShortLabel } from "@/lib/time-zones";
 
 export type BuildingDefaults = {
   name: string;
@@ -96,7 +96,7 @@ export function BuildingFormFields({
       <Field
         label="Zona horaria"
         htmlFor="timeZone"
-        hint={`Decide qué día es hoy para los vencimientos y la agenda de esta propiedad. La de tu arrendadora es ${timeZoneLabel(orgTimeZone)}; cámbiala solo si la propiedad está en otra zona.`}
+        hint={`Decide qué día es hoy para sus vencimientos y su agenda. La de tu arrendadora es ${timeZoneShortLabel(orgTimeZone)}; cámbiala solo si la propiedad está en otra.`}
       >
         <TimeZoneSelect
           id="timeZone"

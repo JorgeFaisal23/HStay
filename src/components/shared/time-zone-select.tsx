@@ -1,5 +1,5 @@
 import { NativeSelect } from "@/components/shared/form-field";
-import { timeZoneOptions } from "@/lib/time-zones";
+import { timeZoneLabel, timeZoneOptions } from "@/lib/time-zones";
 
 /**
  * Selector de zona horaria (nativo, como todos los selects de formulario).
@@ -27,7 +27,8 @@ export function TimeZoneSelect({
         <optgroup key={group.label} label={group.label}>
           {group.zones.map((zone) => (
             <option key={zone.id} value={zone.id}>
-              {zone.label}
+              {/* Con el select cerrado no se ve el grupo: la opción dice el país. */}
+              {timeZoneLabel(zone.id)}
             </option>
           ))}
         </optgroup>

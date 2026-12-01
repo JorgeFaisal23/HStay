@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { createOrgDb } from "@/lib/db/scoped";
 import { getTodayData } from "@/lib/queries/today";
 import { createOrgFixture, deleteOrgFixtures, type OrgFixture } from "@/test/fixtures";
+import { makeOrgClock } from "@/lib/clock";
 
 /** "Hoy" sale de los datos de la arrendadora y se actualiza solo al resolver. */
 
@@ -81,5 +82,45 @@ describe("Hoy", () => {
     expect(keys).not.toContain(`charge:${a.charge.id}`);
     expect(keys).not.toContain("generate:2026-10");
     expect(keys.some((key) => key.startsWith("arrival:") || key.startsWith("cleaning:"))).toBe(false);
+  });
+
+  it("cada cargo vence con el hoy de su propiedad", async () => {
+    // Cancún va una hora adelante de Ciudad de México.
+    const cancun = await prisma.building.create({
+      data: { organizationId: a.organizationId, name: "Edificio Cancún", address: "Av. Tulum 1", timeZone: "America/Cancun" },
+    });
+    const unit = await prisma.unit.create({
+      data: { organizationId: a.organizationId, buildingId: cancun.id, code: "C-1", baseRent: 1000, status: "OCCUPIED" },
+    });
+    const lease = await prisma.lease.create({
+      data: {
+        organizationId: a.organizationId,
+        unitId: unit.id,
+        tenantId: a.tenant.id,
+        startDate: new Date(2030, 0, 1, 12),
+        endDate: new Date(2031, 0, 1, 12),
+        rentAmount: 1000,
+      },
+    });
+    const due = new Date(2030, 2, 10, 12);
+    const inCancun = await prisma.rentCharge.create({
+      data: { organizationId: a.organizationId, leaseId: lease.id, period: "2030-03", dueDate: due, amount: 1000 },
+    });
+    const inCity = await prisma.rentCharge.create({
+      data: { organizationId: a.organizationId, leaseId: a.lease.id, period: "2030-03", dueDate: due, amount: 1000 },
+    });
+
+    try {
+      // 11 mar 05:30 UTC: 00:30 del 11 en Cancún; 23:30 del 10 en Ciudad de México.
+      const clock = makeOrgClock("America/Mexico_City", [{ id: cancun.id, timeZone: cancun.timeZone }], new Date("2030-03-11T05:30:00Z"));
+      const keys = (await getTodayData(createOrgDb(a.organizationId), clock)).items.map((item) => item.key);
+      expect(keys).toContain(`charge:${inCancun.id}`);
+      expect(keys).not.toContain(`charge:${inCity.id}`);
+    } finally {
+      await prisma.rentCharge.deleteMany({ where: { id: { in: [inCancun.id, inCity.id] } } });
+      await prisma.lease.delete({ where: { id: lease.id } });
+      await prisma.unit.delete({ where: { id: unit.id } });
+      await prisma.building.delete({ where: { id: cancun.id } });
+    }
   });
 });

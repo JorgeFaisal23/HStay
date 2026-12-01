@@ -19,6 +19,7 @@ import { getOwnerOptions, ownerSinceOptions, statementForBuilding } from "@/lib/
 import { AssignOwnerDialog } from "@/components/owners/assign-owner-dialog";
 import { requireOrgUser } from "@/lib/auth/session";
 import { buildingNow, orgTimeZone } from "@/lib/db/org-clock";
+import { timeZoneLabel } from "@/lib/time-zones";
 import { canEdit } from "@/lib/permissions";
 import { periodKey, periodLabel, shortDate } from "@/lib/format";
 import { ConfirmDelete } from "@/components/shared/confirm-delete";
@@ -78,7 +79,7 @@ export default async function BuildingDetailPage({
 
       <PageHeader
         title={building.name}
-        description={`${building.address}${building.city ? `, ${building.city}` : ""} · ${occupied} de ${building.units.length} unidades ocupadas.`}
+        description={`${building.address}${building.city ? `, ${building.city}` : ""} · ${occupied} de ${building.units.length} unidades ocupadas.${building.timeZone ? ` Zona horaria: ${timeZoneLabel(building.timeZone)}.` : ""}`}
         action={
           editable ? (
             <div className="flex flex-wrap gap-2">

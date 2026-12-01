@@ -37,11 +37,12 @@ function addDays(date: Date, days: number) {
 }
 
 /**
- * `now` solo en pruebas (una hora de pared para todas las propiedades); por
- * defecto, el reloj de la arrendadora: cada propiedad con su propio "hoy".
+ * Por defecto, el reloj de la arrendadora: cada propiedad con su propio "hoy".
+ * Solo en pruebas: `now` (una hora de pared para todas las propiedades) o un
+ * reloj armado a un instante dado.
  */
-export async function getTodayData(db: OrgDb, now?: Date) {
-  const clock: OrgClock = now ? fixedClock(now) : await orgClock(db);
+export async function getTodayData(db: OrgDb, now?: Date | OrgClock) {
+  const clock: OrgClock = now instanceof Date ? fixedClock(now) : (now ?? (await orgClock(db)));
   const period = periodKey(clock.now);
 
   // Filtros por fecha con el "hoy" de cada propiedad (ver perBuilding).
@@ -285,7 +286,7 @@ export async function getTodayData(db: OrgDb, now?: Date) {
       })),
       servicesMissing: [...servicesByBuilding.values()],
     },
-    now ?? clock,
+    now instanceof Date ? now : clock,
   );
 
   const [buildings, units, leases, bookingsTotal, charges] = counts;
