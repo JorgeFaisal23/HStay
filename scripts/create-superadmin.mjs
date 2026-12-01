@@ -4,6 +4,10 @@
 //   Local:   node scripts/create-superadmin.mjs correo@ejemplo.com "Nombre Apellido"
 //   Docker:  docker compose run --rm app create-superadmin correo@ejemplo.com "Nombre"
 //
+// Para las siguientes altas, un dueño técnico (PLATFORM_OWNER_EMAILS) usa
+// /superadmin/equipo; este script queda para el primero y para emergencias.
+// Deja el alta en la bitácora de plataforma.
+//
 // Imprime una contraseña temporal una sola vez. Usa DIRECT_URL (o
 // DATABASE_URL) del entorno: revisa a qué base apunta antes de correrlo.
 //
@@ -48,11 +52,20 @@ try {
     process.exitCode = 1;
   } else {
     const password = tempPassword();
+    const userId = randomUUID();
+    await client.query("BEGIN");
     await client.query(
       `INSERT INTO "User" ("id", "email", "passwordHash", "name", "role", "mustChangePassword", "updatedAt")
        VALUES ($1, $2, $3, $4, 'SUPERADMIN', true, CURRENT_TIMESTAMP)`,
-      [randomUUID(), email, await bcrypt.hash(password, 10), name],
+      [userId, email, await bcrypt.hash(password, 10), name],
     );
+    // Bitácora de plataforma: sin autor (lo hizo el script, no una cuenta).
+    await client.query(
+      `INSERT INTO "AuditLog" ("id", "organizationId", "userId", "action", "entity", "entityId", "detail")
+       VALUES ($1, NULL, NULL, 'Plataforma: alta de superadministrador', 'User', $2, $3)`,
+      [randomUUID(), userId, `${name} · ${email} · desde el script create-superadmin`],
+    );
+    await client.query("COMMIT");
     console.log(`Superadministrador creado en ${new URL(url).host}`);
     console.log(`  Correo:     ${email}`);
     console.log(`  Contraseña: ${password}   (temporal; no se volverá a mostrar)`);

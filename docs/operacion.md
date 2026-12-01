@@ -25,6 +25,7 @@ Plantillas: [`.env.example`](../.env.example) (desarrollo) y [`.env.production.e
 | `NEXT_PUBLIC_APP_NAME`, `_TAGLINE`, `_COLOR`, `_URL` | Identidad del producto. Se incrustan al compilar: cambiarlas exige `--build`. Valores actuales: `HStay` y `#6D28D9` |
 | `APP_URL` | Base de los enlaces de correo; obligatoria en producción para mandarlos |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Correo. Sin `SMTP_HOST`, las altas dan contraseña temporal |
+| `PLATFORM_OWNER_EMAILS` | Correos (separados por comas) de los dueños técnicos: los únicos superadministradores que ven **Equipo** (`/superadmin/equipo`) y dan de alta o desactivan a otros. Vacía: nadie, y las altas siguen por el script. Cambiarla exige reiniciar la app |
 | `SUPPORT_EMAIL` | A quién escribir desde `/premium` |
 | `COOKIE_SECURE` | Vacío: lo decide `X-Forwarded-Proto`; `true` lo fuerza; `false` lo apaga |
 | `DEMO_MODE` | `true` muestra las cuentas de prueba en el acceso. Nunca en producción |
@@ -71,7 +72,9 @@ En producción el seed nunca se corre. Con Docker, el comando `create-superadmin
 node scripts/create-superadmin.mjs correo@ejemplo.com "Nombre Apellido"
 ```
 
-Imprime una contraseña temporal una sola vez. Revisa a qué base apunta antes de correrlo.
+Imprime una contraseña temporal una sola vez. Revisa a qué base apunta antes de correrlo. El alta queda en la bitácora de plataforma como hecha por el script.
+
+Después, pon tu correo en `PLATFORM_OWNER_EMAILS` de `.env.production` y reinicia la app (`docker compose --env-file .env.production up -d`). Desde ahí das de alta, desactivas o das acceso nuevo a los demás superadministradores en **Equipo**, con tu contraseña como confirmación; el script queda para emergencias. Los dueños técnicos no se pueden desactivar desde el panel: primero se quitan de la variable.
 
 ### Base existente creada con `db push`
 
