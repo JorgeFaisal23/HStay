@@ -137,13 +137,92 @@ Limitaciones del plan gratuito:
 
 ## Respaldo y restauración
 
-**Estado: sin política documentada.** Jorge indicó (2026-11-30) que los respaldos "se guardan en el PostgreSQL en oracledb"; falta confirmar si es una copia fuera del VPS, con qué frecuencia y si se ha probado restaurarla. Objetivo y criterios en #10. Hasta entonces, antes de cualquier despliegue con migración:
+Respaldo diario de la base de producción, cifrado, en Google Drive (#10). Lo hacen los scripts de [`scripts/respaldo/`](../scripts/respaldo/), que corren en el VPS fuera de los contenedores:
+
+| Archivo | Qué hace |
+|---|---|
+| `respaldo-db.sh` | `pg_dump` (formato custom, comprimido), lo valida con `pg_restore --list`, lo guarda en el VPS y lo sube a Drive. Aplica la retención solo si todo lo anterior salió bien y avisa al monitor |
+| `restaurar-db.sh` | Prueba de restauración: baja un respaldo, lo restaura en un PostgreSQL desechable, cuenta filas y arranca la app contra la copia. No toca producción |
+| `respaldo.env.example` | Plantilla de `/etc/hstay/respaldo.env` |
+
+**Qué se guarda y cuánto tiempo**
+
+| Dónde | Qué | Cuánto |
+|---|---|---|
+| VPS, `/var/backups/hstay/` | Un archivo por día | 7 días (`DIAS_LOCAL`) |
+| Drive, `diario/` | Un archivo por día | 35 días (`DIAS_DIARIO`) |
+| Drive, `mensual/` | El primer respaldo de cada mes | 400 días (`DIAS_MENSUAL`) |
+
+Los archivos se llaman `hstay-AAAA-MM-DDTHHMMZ.dump` (hora UTC). En Drive van cifrados con un remoto `crypt` de rclone: Google solo ve nombres y contenido ilegibles, porque la base trae datos personales de inquilinos y huéspedes. Las imágenes viven hoy dentro de la base (decisión 004), así que van en el mismo respaldo.
+
+**Lo que no está en el respaldo** y se guarda aparte, en el gestor de contraseñas de Jorge: `.env.production` (contraseña de la base, `AUTH_SECRET`, SMTP) y las **dos contraseñas del remoto cifrado**. Sin estas últimas, los respaldos de Drive no se pueden abrir: no hay forma de recuperarlas.
+
+### Instalación en el VPS (una sola vez)
+
+Se hace en el VPS con `sudo`; nada de esto entra a Git.
+
+1. **rclone** ([instalación](https://rclone.org/install/)): `sudo -v ; curl https://rclone.org/install.sh | sudo bash`. Comprueba con `rclone version`.
+2. **Remoto de Google Drive.** El VPS no tiene navegador: rclone da un comando para autorizar desde tu computadora. Instala rclone también ahí y en el VPS corre `sudo rclone config`:
+   - `n` (nuevo), nombre `gdrive`, tipo `drive`.
+   - `client_id` y `client_secret` vacíos (los de rclone bastan para un archivo al día; uno propio en modo de prueba de Google caduca a los 7 días).
+   - `scope`: **`drive.file`** (rclone solo ve las carpetas que él mismo crea, no el resto de tu Drive).
+   - `service_account_file` vacío, configuración avanzada `n`, **auto config `n`**: copia el comando `rclone authorize "drive" "…"` que muestra, córrelo en tu computadora, entra con tu cuenta de Google y pega en el VPS el token que te devuelve. Shared Drive `n`.
+3. **Remoto cifrado** encima del anterior, en el mismo `sudo rclone config`:
+   - `n`, nombre `hstay-cifrado`, tipo `crypt`, remote `gdrive:HStay-respaldos`.
+   - `filename_encryption` `standard`, `directory_name_encryption` `true`.
+   - Contraseña y *salt* (password2): `g` para generarlas, 256 bits. **Cópialas al gestor de contraseñas antes de seguir.**
+   - Comprueba: `sudo rclone mkdir hstay-cifrado:` y `sudo rclone lsd gdrive:` (debe aparecer `HStay-respaldos`).
+4. **Scripts**, desde la carpeta del repositorio en el VPS (la que tiene `docker-compose.yml`), una vez que el cambio esté en la rama desplegada:
+   ```bash
+   sudo install -d /usr/local/lib/hstay-respaldo /etc/hstay
+   sudo install -m 755 scripts/respaldo/*.sh /usr/local/lib/hstay-respaldo/
+   sudo install -m 600 scripts/respaldo/respaldo.env.example /etc/hstay/respaldo.env
+   sudo nano /etc/hstay/respaldo.env      # COMPOSE_DIR = esa misma carpeta
+   ```
+   Si la base no es la del Compose (por ejemplo, un PostgreSQL administrado en Oracle Cloud), comenta `COMPOSE_DIR` y define `DATABASE_URL_RESPALDO`.
+5. **Aviso si falla** (recomendado): crea un *check* gratuito en [healthchecks.io](https://healthchecks.io) con periodo de 1 día y gracia de 2 horas, con aviso a tu correo, y pon su URL en `AVISO_URL`. Si un día el respaldo falla o no corre, te llega un correo.
+6. **Primer respaldo y prueba de restauración**, a mano:
+   ```bash
+   sudo /usr/local/lib/hstay-respaldo/respaldo-db.sh
+   sudo /usr/local/lib/hstay-respaldo/restaurar-db.sh
+   ```
+   El segundo baja de Drive el respaldo que acabas de subir y debe terminar con `PRUEBA DE RESTAURACIÓN CORRECTA` y el número de arrendadoras, usuarios y propiedades que esperas.
+7. **Programarlo** en `/etc/cron.d/hstay-respaldo`:
+   ```cron
+   SHELL=/bin/bash
+   PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+   # 09:00 UTC = 03:00 en Ciudad de México. Revisa la zona del VPS con timedatectl.
+   0 9 * * * root /usr/local/lib/hstay-respaldo/respaldo-db.sh >>/var/log/hstay-respaldo.log 2>&1
+   ```
+
+### Probar la restauración (una vez al mes)
 
 ```bash
-docker compose --env-file .env.production exec db pg_dump -U <usuario> <base> > respaldo-$(date +%F).sql
+sudo /usr/local/lib/hstay-respaldo/restaurar-db.sh                       # último de Drive
+sudo /usr/local/lib/hstay-respaldo/restaurar-db.sh --remoto mensual/hstay-2026-12-01T0900Z.dump
+sudo /usr/local/lib/hstay-respaldo/restaurar-db.sh --mantener            # deja la copia arriba para entrar
 ```
 
-Guarda el archivo fuera del VPS.
+Crea una red, un PostgreSQL y un contenedor de la app con nombres `hstay-prueba-*`, sin puertos públicos (la app queda en `127.0.0.1:3999`), sin migraciones y sin SMTP, y los borra al terminar. Con `--mantener`, entra desde tu equipo con `ssh -L 3999:127.0.0.1:3999 <vps>` y abre `http://localhost:3999` con tu usuario de siempre. Anota cada prueba en el [registro](#registro-de-despliegues).
+
+### Restaurar sobre producción
+
+Solo con aprobación de Jorge y cuando la base de producción se perdió o se dañó. Reemplaza **todo** lo que hay en la base.
+
+```bash
+cd /carpeta/del/compose
+E="--env-file .env.production"
+sudo /usr/local/lib/hstay-respaldo/respaldo-db.sh            # si la base todavía responde: guarda el estado actual
+sudo rclone lsf hstay-cifrado:diario                         # elige el respaldo
+sudo rclone copyto hstay-cifrado:diario/hstay-….dump /tmp/restaurar.dump
+docker compose $E stop app
+docker compose $E exec -T db sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+docker compose $E exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-acl --exit-on-error' </tmp/restaurar.dump
+docker compose $E start app                                   # aplica las migraciones que falten
+sudo rm /tmp/restaurar.dump
+```
+
+**VPS nuevo:** instala Docker, clona el repositorio en la versión que corría, recupera `.env.production` del gestor de contraseñas, levanta solo la base (`docker compose $E up -d db`), configura rclone con las mismas contraseñas del remoto cifrado (paso 3) y sigue desde `rclone copyto`. Después `docker compose $E up -d --build`.
 
 ## Registro de despliegues
 
