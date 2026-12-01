@@ -9,7 +9,8 @@
 #            (CLI de Prisma, pg, bcryptjs) en su propia carpeta, sin el resto
 #            de node_modules.
 #   runner   la imagen final: server.js de Next + /migrator. Al arrancar
-#            aplica las migraciones pendientes (docker-entrypoint.sh).
+#            aplica las migraciones pendientes y, con DEMO_MODE=true, siembra
+#            la demo si la base está vacía (docker-entrypoint.sh).
 
 ARG NODE_VERSION=24
 ARG PRISMA_VERSION=7.10.1
@@ -43,6 +44,14 @@ ENV NEXT_PUBLIC_APP_NAME=$NEXT_PUBLIC_APP_NAME \
 # El build no necesita base de datos (las páginas se renderizan por petición).
 RUN npx prisma generate && npm run build
 
+# Seed de la demo en un solo archivo (con el cliente de Prisma, pg y bcryptjs
+# dentro), para sembrarla al arrancar con DEMO_MODE=true sin llevar
+# node_modules a la imagen. esbuild ya viene instalado (dependencia de tsx).
+RUN node_modules/.bin/esbuild prisma/seed.ts --bundle --platform=node \
+      --format=esm --target=node22 --log-level=warning \
+      --banner:js="import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" \
+      --outfile=/app/seed-dist/seed-demo.mjs
+
 # ------------------------------------------------------------------ migrator
 FROM node:${NODE_VERSION}-bookworm-slim AS migrator
 ARG PRISMA_VERSION
@@ -72,6 +81,7 @@ COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=migrator --chown=node:node /migrator /migrator
+COPY --from=builder --chown=node:node /app/seed-dist/seed-demo.mjs /migrator/seed-demo.mjs
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 # Por si el archivo llegó con fin de línea CRLF (checkout en Windows).
 RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh

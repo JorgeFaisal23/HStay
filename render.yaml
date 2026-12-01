@@ -6,8 +6,9 @@
 # incrustan al compilar. Las migraciones se aplican al arrancar el contenedor
 # (docker-entrypoint.sh).
 #
-# La base gratuita de Render caduca a los 30 días: hay que recrearla y volver a
-# correr el seed (README, "Demo en Render").
+# La base gratuita de Render caduca a los 30 días: hay que recrearla; al
+# arrancar con la base vacía la demo se siembra sola (docs/operacion.md,
+# "Demo en Render").
 databases:
   - name: apprentas-demo-db
     plan: free
@@ -49,6 +50,10 @@ services:
         sync: false
       - key: APP_URL
         sync: false
-      # Demo: la pantalla de acceso ofrece las cuentas del seed.
+      # Demo: la pantalla de acceso ofrece las cuentas del seed y, al arrancar
+      # con la base vacía (p. ej. recién recreada), se siembra sola.
       - key: DEMO_MODE
         value: "true"
+      # El superadministrador de la demo administra el equipo de plataforma.
+      - key: PLATFORM_OWNER_EMAILS
+        value: super@demo.mx
