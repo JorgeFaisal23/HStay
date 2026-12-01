@@ -1,19 +1,35 @@
 import "server-only";
 import { cache } from "react";
-import { zonedNow } from "@/lib/clock";
+import { makeOrgClock, type OrgClock } from "@/lib/clock";
 import type { OrgDb } from "./scoped";
 
-/** Zona horaria de la arrendadora, una consulta por petición. */
-export const orgTimeZone = cache(async (db: OrgDb): Promise<string | null> => {
-  const org = await db.organization.findFirst({ select: { timeZone: true } });
-  return org?.timeZone ?? null;
+/**
+ * Reloj de la arrendadora para esta petición (ver `OrgClock` en
+ * src/lib/clock.ts): su zona y las de las propiedades que tienen una propia.
+ */
+export const orgClock = cache(async (db: OrgDb): Promise<OrgClock> => {
+  const [org, overrides] = await Promise.all([
+    db.organization.findFirst({ select: { timeZone: true } }),
+    db.building.findMany({ where: { timeZone: { not: null } }, select: { id: true, timeZone: true } }),
+  ]);
+  return makeOrgClock(org?.timeZone, overrides);
 });
 
+/** Zona horaria de la arrendadora. */
+export async function orgTimeZone(db: OrgDb): Promise<string> {
+  return (await orgClock(db)).timeZone;
+}
+
 /**
- * "Ahora" en la zona horaria de la arrendadora (ver src/lib/clock.ts). Solo
- * para decidir qué día es hoy y el periodo actual; nunca se guarda como marca
- * de tiempo.
+ * "Ahora" en la zona de la arrendadora. Para lo que es de toda la arrendadora
+ * (el mes que se muestra por omisión); lo que pasa en una propiedad usa
+ * `buildingNow`. Nunca se guarda como marca de tiempo.
  */
 export async function orgNow(db: OrgDb): Promise<Date> {
-  return zonedNow(await orgTimeZone(db));
+  return (await orgClock(db)).now;
+}
+
+/** "Ahora" en la zona de una propiedad (o la de la arrendadora si no tiene). */
+export async function buildingNow(db: OrgDb, buildingId: string | null | undefined): Promise<Date> {
+  return (await orgClock(db)).nowFor(buildingId);
 }

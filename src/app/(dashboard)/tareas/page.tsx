@@ -16,7 +16,7 @@ import { getAssignableStaff, getTeamTasks, getUnitOptions } from "@/lib/queries/
 import { daysBetween, dueLabel, relativeDay, shortDate } from "@/lib/format";
 import { startOfToday } from "@/lib/payments";
 import { zonedNow } from "@/lib/clock";
-import { orgTimeZone } from "@/lib/db/org-clock";
+import { orgClock } from "@/lib/db/org-clock";
 import {
   EXPENSE_STATUS_LABELS,
   EXPENSE_STATUS_TONES,
@@ -45,8 +45,9 @@ function capitalize(text: string) {
  */
 export default async function TasksPage() {
   const { db } = await requireOrgUser(["OWNER", "ADMIN"]);
-  const timeZone = await orgTimeZone(db);
-  const today = startOfToday(zonedNow(timeZone));
+  // Cada tarea cuenta los días con el "hoy" de su propiedad.
+  const clock = await orgClock(db);
+  const todayAt = (unit: { building: { id: string } }) => startOfToday(clock.nowFor(unit.building.id));
   const [data, staff, units] = await Promise.all([getTeamTasks(db), getAssignableStaff(db), getUnitOptions(db)]);
   const hasOperations = staff.some((person) => person.role === "OPERATIONS");
 
@@ -148,8 +149,8 @@ export default async function TasksPage() {
                     </p>
                     <p className="text-xs">
                       {task.dueDate
-                        ? `${capitalize(dueLabel(daysFromToday(task.dueDate, today)))} · ${shortDate(task.dueDate)}`
-                        : `Reportada ${relativeDay(daysFromToday(zonedNow(timeZone, task.createdAt), today))} · ${shortDate(task.createdAt)}`}
+                        ? `${capitalize(dueLabel(daysFromToday(task.dueDate, todayAt(task.unit))))} · ${shortDate(task.dueDate)}`
+                        : `Reportada ${relativeDay(daysFromToday(zonedNow(clock.zoneFor(task.unit.building.id), task.createdAt), todayAt(task.unit)))} · ${shortDate(task.createdAt)}`}
                       {task.description ? <span className="text-muted-foreground"> · {task.description}</span> : null}
                     </p>
                   </div>

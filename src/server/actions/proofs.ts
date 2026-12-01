@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireOrgUserAction } from "@/lib/auth/session";
 import { money, periodLabel, toNumber } from "@/lib/format";
 import { remainingOf, startOfToday, toCents } from "@/lib/payments";
-import { orgNow } from "@/lib/db/org-clock";
+import { buildingNow } from "@/lib/db/org-clock";
 import { PAYMENT_METHODS } from "@/lib/payment-methods";
 import { logAction } from "@/server/actions/audit";
 import { parseDateInput } from "@/server/actions/lease-rules";
@@ -65,9 +65,6 @@ export async function submitPaymentProof(input: {
 
   const paidOn = parseDateInput(data.paidOn);
   if (Number.isNaN(paidOn.getTime())) return { error: "Indica cuándo pagaste." };
-  const tomorrow = new Date(startOfToday(await orgNow(db)));
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  if (paidOn >= tomorrow) return { error: "La fecha de pago no puede ser futura." };
 
   // Solo sus propios cargos: el filtro por inquilino va en la consulta, así un
   // id de otro inquilino (o de otra arrendadora) responde igual que uno que no existe.
@@ -78,10 +75,15 @@ export async function submitPaymentProof(input: {
       amount: true,
       paidAmount: true,
       proofs: { where: { status: "SUBMITTED" }, select: { id: true }, take: 1 },
-      lease: { select: { unit: { select: { building: { select: { currency: true } } } } } },
+      lease: { select: { unit: { select: { building: { select: { id: true, currency: true } } } } } },
     },
   });
   if (!charge) return { error: "No se encontró el cargo." };
+
+  // "Futura" según el día de la propiedad del cargo.
+  const tomorrow = new Date(startOfToday(await buildingNow(db, charge.lease.unit.building.id)));
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (paidOn >= tomorrow) return { error: "La fecha de pago no puede ser futura." };
 
   const remaining = remainingOf(toNumber(charge.amount), toNumber(charge.paidAmount));
   if (remaining === 0) return { error: "Este cargo ya está pagado." };

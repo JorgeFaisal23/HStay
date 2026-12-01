@@ -31,7 +31,7 @@ import {
   getUnitDetail,
 } from "@/lib/queries/properties";
 import { requireOrgUser } from "@/lib/auth/session";
-import { orgNow } from "@/lib/db/org-clock";
+import { buildingNow } from "@/lib/db/org-clock";
 import { canEdit } from "@/lib/permissions";
 import { SHOW_AIRBNB_INTEGRATION } from "@/lib/features";
 import {
@@ -88,7 +88,7 @@ export default async function UnitPage({
 
   const editable = canEdit(session.role);
   const lease = unit.activeLease;
-  const daysLeft = lease ? daysBetween(await orgNow(db), lease.endDate) : null;
+  const daysLeft = lease ? daysBetween(await buildingNow(db, unit.building.id), lease.endDate) : null;
   const isShortTerm = unit.status === "SHORT_TERM";
 
   return (

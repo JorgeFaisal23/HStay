@@ -3,22 +3,31 @@ import type { Currency } from "@/lib/currency";
 import { periodKey, periodLabel, toNumber } from "@/lib/format";
 import { chargeDueDate, chargeableLeasesWhere, remainingOf, startOfToday } from "@/lib/payments";
 import { buildTodayItems, LEASE_WARNING_DAYS, LOOKAHEAD_DAYS } from "@/lib/today";
-import { orgNow } from "@/lib/db/org-clock";
+import { orgClock } from "@/lib/db/org-clock";
+import { makeOrgClock, perBuilding, type OrgClock } from "@/lib/clock";
+import type { Prisma } from "@/generated/prisma/client";
 
 /**
  * Datos de "Hoy" y de la guía de primeros pasos. Todo pasa por el cliente con
  * alcance de la arrendadora; los pendientes se arman en src/lib/today.ts.
  */
 
-const unitSelect = { id: true, code: true, building: { select: { name: true, currency: true } } } as const;
+const unitSelect = { id: true, code: true, building: { select: { id: true, name: true, currency: true } } } as const;
 
-function place(unit: { id: string; code: string; building: { name: string; currency: Currency } }) {
+function place(unit: { id: string; code: string; building: { id: string; name: string; currency: Currency } }) {
   return {
     unitId: unit.id,
     unitCode: unit.code,
+    buildingId: unit.building.id,
     buildingName: unit.building.name,
     currency: unit.building.currency,
   };
+}
+
+/** Pruebas: una sola hora de pared para todas las propiedades. */
+function fixedClock(now: Date): OrgClock {
+  const clock = makeOrgClock(null, [], now);
+  return { ...clock, now, nowFor: () => now, groups: [{ ...clock.groups[0], now }] };
 }
 
 function addDays(date: Date, days: number) {
@@ -27,19 +36,27 @@ function addDays(date: Date, days: number) {
   return next;
 }
 
-/** `now` solo en pruebas; por defecto, la hora de la arrendadora. */
+/**
+ * `now` solo en pruebas (una hora de pared para todas las propiedades); por
+ * defecto, el reloj de la arrendadora: cada propiedad con su propio "hoy".
+ */
 export async function getTodayData(db: OrgDb, now?: Date) {
-  now ??= await orgNow(db);
-  const today = startOfToday(now);
-  const windowEnd = addDays(today, LOOKAHEAD_DAYS);
-  const period = periodKey(now);
+  const clock: OrgClock = now ? fixedClock(now) : await orgClock(db);
+  const period = periodKey(clock.now);
+
+  // Filtros por fecha con el "hoy" de cada propiedad (ver perBuilding).
+  const byUnit = (buildingId: Prisma.StringFilter) => ({ unit: { buildingId } });
+  const window = (field: "checkIn" | "checkOut" | "startDate") =>
+    (n: Date) => ({ [field]: { gte: startOfToday(n), lt: addDays(startOfToday(n), LOOKAHEAD_DAYS) } });
+  const bookingIn = (...fields: ("checkIn" | "checkOut")[]) =>
+    perBuilding<Prisma.BookingWhereInput>(clock, byUnit, (n) => ({ OR: fields.map((f) => window(f)(n)) }));
 
   const [tasks, expenses] = await Promise.all([
     // Tareas abiertas (y las limpiezas de reservas de la ventana, aunque ya se
     // hayan hecho, para no volver a pedirlas).
     db.task.findMany({
       where: {
-        OR: [{ status: "OPEN" }, { kind: "CLEANING", booking: { checkOut: { gte: today, lt: windowEnd } } }],
+        OR: [{ status: "OPEN" }, { kind: "CLEANING", booking: bookingIn("checkOut") }],
       },
       select: {
         id: true,
@@ -92,7 +109,16 @@ export async function getTodayData(db: OrgDb, now?: Date) {
     // Por fecha y no por estado: un cargo atrasado aparece aunque el barrido
     // de vencimientos todavía no lo haya marcado.
     db.rentCharge.findMany({
-      where: { status: { not: "PAID" }, dueDate: { lt: today } },
+      where: {
+        status: { not: "PAID" },
+        AND: [
+          perBuilding<Prisma.RentChargeWhereInput>(
+            clock,
+            (buildingId) => ({ lease: { unit: { buildingId } } }),
+            (n) => ({ dueDate: { lt: startOfToday(n) } }),
+          ),
+        ],
+      },
       orderBy: { dueDate: "asc" },
       select: {
         id: true,
@@ -110,20 +136,24 @@ export async function getTodayData(db: OrgDb, now?: Date) {
     db.booking.findMany({
       where: {
         status: "CONFIRMED",
-        OR: [
-          { checkIn: { gte: today, lt: windowEnd } },
-          { checkOut: { gte: today, lt: windowEnd } },
-        ],
+        AND: [bookingIn("checkIn", "checkOut")],
       },
       orderBy: { checkIn: "asc" },
       select: { id: true, guestName: true, guests: true, checkIn: true, checkOut: true, unit: { select: unitSelect } },
     }),
     db.lease.findMany({
-      where: { status: "ACTIVE", startDate: { gte: today, lt: windowEnd } },
+      where: { status: "ACTIVE", AND: [perBuilding<Prisma.LeaseWhereInput>(clock, byUnit, window("startDate"))] },
       select: { id: true, startDate: true, tenant: { select: { id: true, name: true } }, unit: { select: unitSelect } },
     }),
     db.lease.findMany({
-      where: { status: "ACTIVE", endDate: { gte: today, lte: addDays(today, LEASE_WARNING_DAYS) } },
+      where: {
+        status: "ACTIVE",
+        AND: [
+          perBuilding<Prisma.LeaseWhereInput>(clock, byUnit, (n) => ({
+            endDate: { gte: startOfToday(n), lte: addDays(startOfToday(n), LEASE_WARNING_DAYS) },
+          })),
+        ],
+      },
       select: { id: true, endDate: true, tenant: { select: { id: true, name: true } }, unit: { select: unitSelect } },
     }),
     db.serviceAccount.findMany({
@@ -192,7 +222,13 @@ export async function getTodayData(db: OrgDb, now?: Date) {
           assigneeName: t.assignee?.name ?? null,
         })),
       lateCleanings: tasks
-        .filter((t) => t.kind === "CLEANING" && t.status === "OPEN" && t.dueDate && t.dueDate < today)
+        .filter(
+          (t) =>
+            t.kind === "CLEANING" &&
+            t.status === "OPEN" &&
+            t.dueDate &&
+            t.dueDate < startOfToday(clock.nowFor(t.unit.building.id)),
+        )
         .map((t) => ({
           ...place(t.unit),
           id: t.id,
@@ -249,7 +285,7 @@ export async function getTodayData(db: OrgDb, now?: Date) {
       })),
       servicesMissing: [...servicesByBuilding.values()],
     },
-    now,
+    now ?? clock,
   );
 
   const [buildings, units, leases, bookingsTotal, charges] = counts;

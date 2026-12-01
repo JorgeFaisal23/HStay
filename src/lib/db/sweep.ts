@@ -1,7 +1,8 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { startOfToday } from "@/lib/payments";
-import { zonedNow } from "@/lib/clock";
+import { makeOrgClock, perBuilding } from "@/lib/clock";
 
 /**
  * Barrido de vencimientos de una arrendadora:
@@ -29,12 +30,27 @@ export async function sweepOrg(orgId: string, now = new Date()) {
   if (claimed.count === 0) return { skipped: true as const };
 
   // `now` es un instante real (sirve para el turno y para `endedAt`); "hoy" es
-  // el día del calendario de la arrendadora, no el del servidor.
-  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { timeZone: true } });
-  const today = startOfToday(zonedNow(org?.timeZone, now));
+  // el día del calendario de cada propiedad, no el del servidor.
+  const [org, overrides] = await Promise.all([
+    prisma.organization.findUnique({ where: { id: orgId }, select: { timeZone: true } }),
+    prisma.building.findMany({
+      where: { organizationId: orgId, timeZone: { not: null } },
+      select: { id: true, timeZone: true },
+    }),
+  ]);
+  const clock = makeOrgClock(org?.timeZone, overrides, now);
+  const beforeToday = (now: Date) => ({ lt: startOfToday(now) });
 
   const expired = await prisma.lease.findMany({
-    where: { organizationId: orgId, status: "ACTIVE", endDate: { lt: today } },
+    where: {
+      organizationId: orgId,
+      status: "ACTIVE",
+      ...perBuilding<Prisma.LeaseWhereInput>(
+        clock,
+        (buildingId) => ({ unit: { buildingId } }),
+        (now) => ({ endDate: beforeToday(now) }),
+      ),
+    },
     select: { id: true, unitId: true, tenant: { select: { name: true } } },
   });
 
@@ -59,7 +75,15 @@ export async function sweepOrg(orgId: string, now = new Date()) {
   });
 
   const overdue = await prisma.rentCharge.updateMany({
-    where: { organizationId: orgId, status: "PENDING", dueDate: { lt: today } },
+    where: {
+      organizationId: orgId,
+      status: "PENDING",
+      ...perBuilding<Prisma.RentChargeWhereInput>(
+        clock,
+        (buildingId) => ({ lease: { unit: { buildingId } } }),
+        (now) => ({ dueDate: beforeToday(now) }),
+      ),
+    },
     data: { status: "OVERDUE" },
   });
 

@@ -12,7 +12,7 @@ import { orgNow } from "@/lib/db/org-clock";
 const unitSelect = {
   id: true,
   code: true,
-  building: { select: { name: true, address: true, currency: true } },
+  building: { select: { id: true, name: true, address: true, currency: true } },
 } as const;
 
 /** Quién puede tener tareas asignadas: Operación y el equipo, con acceso activo. */

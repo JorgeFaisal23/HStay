@@ -10,6 +10,7 @@ import type { ActionResult } from "@/lib/action-result";
 import type { OrgDb } from "@/lib/db/scoped";
 import { limitError, type LimitedResource } from "@/lib/plans";
 import { CURRENCIES } from "@/lib/currency";
+import { parseTimeZone } from "@/lib/time-zones";
 import { currencyLockReason } from "@/lib/queries/properties";
 
 /** Error si dar de alta uno más rebasa el plan de la arrendadora. */
@@ -30,6 +31,8 @@ const buildingSchema = z.object({
   city: z.string().trim().optional(),
   notes: z.string().trim().optional(),
   currency: z.enum(CURRENCIES, { error: "Elige la moneda de la propiedad." }),
+  /** `null`: la zona de la arrendadora. */
+  timeZone: z.string({ error: "Elige una zona horaria de la lista." }).nullable(),
 });
 
 function readBuilding(formData: FormData) {
@@ -39,6 +42,8 @@ function readBuilding(formData: FormData) {
     city: formData.get("city") || undefined,
     notes: formData.get("notes") || undefined,
     currency: formData.get("currency") || "MXN",
+    // undefined = zona inválida; el esquema la rechaza (pide string o null).
+    timeZone: parseTimeZone(formData.get("timeZone")),
   });
 }
 
@@ -99,6 +104,7 @@ export async function updateBuilding(
       city: parsed.data.city ?? null,
       notes: parsed.data.notes ?? null,
       currency: parsed.data.currency,
+      timeZone: parsed.data.timeZone,
     },
   });
   await logAction(

@@ -18,7 +18,7 @@ import { BuildingFormFields } from "@/components/properties/building-form-fields
 import { useFormAction } from "@/hooks/use-form-action";
 import { createBuilding } from "@/server/actions/properties";
 
-export function NewBuildingDialog() {
+export function NewBuildingDialog({ orgTimeZone }: { orgTimeZone: string }) {
   const [open, setOpen] = useState(false);
   // onSubmit en vez de action: si hay un error, lo capturado no se borra.
   const { onSubmit, pending, error, clearError } = useFormAction(
@@ -58,7 +58,7 @@ export function NewBuildingDialog() {
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            <BuildingFormFields />
+            <BuildingFormFields orgTimeZone={orgTimeZone} />
 
             <FormError message={error} />
           </div>

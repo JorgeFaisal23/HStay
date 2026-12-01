@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, FormError, NativeSelect } from "@/components/shared/form-field";
+import { TimeZoneSelect } from "@/components/shared/time-zone-select";
 import {
   BRAND_PRESETS,
   FONT_OPTIONS,
@@ -45,6 +46,7 @@ export function BrandForm({
     fontFamily: string;
     contactEmail: string | null;
     contactPhone: string | null;
+    timeZone: string;
   };
 }) {
   const router = useRouter();
@@ -280,6 +282,18 @@ export function BrandForm({
                 />
               </Field>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="space-y-5">
+            <Field
+              label="Zona horaria"
+              htmlFor="timeZone"
+              hint="Decide qué día es hoy para vencimientos, cobros y la agenda. Una propiedad en otra zona puede tener la suya; se elige al editarla."
+            >
+              <TimeZoneSelect id="timeZone" name="timeZone" defaultValue={initial.timeZone} />
+            </Field>
           </CardContent>
         </Card>
 

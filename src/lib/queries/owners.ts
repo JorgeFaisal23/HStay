@@ -2,7 +2,7 @@ import type { OrgDb } from "@/lib/db/scoped";
 import { totalByCurrency, type Currency } from "@/lib/currency";
 import { periodKey, periodToDate, shiftPeriod, toNumber } from "@/lib/format";
 import { buildOwnerStatement, type StatementMovement } from "@/lib/owner-statement";
-import { orgNow } from "@/lib/db/org-clock";
+import { orgClock } from "@/lib/db/org-clock";
 
 /**
  * Cuentas de los propietarios (B-05). Las mismas consultas sirven al equipo
@@ -16,7 +16,7 @@ type StatementBuilding = { id: string; ownerId: string; ownerSince: Date };
 type StatementDb = Pick<OrgDb, "rentPayment" | "booking" | "expense" | "serviceCharge" | "ownerPayout">;
 
 /** Estado de cuenta de una propiedad con propietario, hasta el mes en curso. */
-/** `now`: la hora de la arrendadora (`orgNow`), para saber cuál es el mes en curso. */
+/** `now`: la hora de la propiedad (`buildingNow`), para saber cuál es el mes en curso. */
 export async function statementForBuilding(db: StatementDb, building: StatementBuilding, now: Date) {
   const since = periodKey(building.ownerSince);
   const until = periodKey(now);
@@ -104,14 +104,14 @@ type OwnedBuilding = {
 };
 
 async function withStatements(db: OrgDb, buildings: OwnedBuilding[]) {
-  const now = await orgNow(db);
+  const clock = await orgClock(db);
   return Promise.all(
     buildings.map(async ({ _count, ...b }) => ({
       ...b,
       units: _count.units,
       statement:
         b.ownerId && b.ownerSince
-          ? await statementForBuilding(db, { id: b.id, ownerId: b.ownerId, ownerSince: b.ownerSince }, now)
+          ? await statementForBuilding(db, { id: b.id, ownerId: b.ownerId, ownerSince: b.ownerSince }, clock.nowFor(b.id))
           : null,
     })),
   );

@@ -246,6 +246,48 @@ describe("barrido de vencimientos", () => {
 
     expect(await sweepOrg(b.organizationId)).toEqual({ skipped: true });
   });
+
+  it("cada propiedad vence con su propio hoy", async () => {
+    const c = await createOrgFixture("zonas");
+    try {
+      // La arrendadora en Ciudad de México; una propiedad en UTC+14.
+      const island = await prisma.building.create({
+        data: { organizationId: c.organizationId, name: "Isla", address: "Kiritimati", timeZone: "Pacific/Kiritimati" },
+      });
+      const islandUnit = await prisma.unit.create({
+        data: { organizationId: c.organizationId, buildingId: island.id, code: "I-1", baseRent: 1000, status: "OCCUPIED" },
+      });
+      const islandLease = await prisma.lease.create({
+        data: {
+          organizationId: c.organizationId,
+          unitId: islandUnit.id,
+          tenantId: (await newTenant(c)).id,
+          startDate: new Date(2030, 0, 1, 12),
+          endDate: new Date(2031, 0, 1, 12),
+          rentAmount: 1000,
+        },
+      });
+      const due = new Date(2030, 2, 10, 12);
+      const charge = (leaseId: string) =>
+        prisma.rentCharge.create({
+          data: { organizationId: c.organizationId, leaseId, period: "2030-03", dueDate: due, amount: 1000 },
+        });
+      const onIsland = await charge(islandLease.id);
+      const inCity = await charge(c.lease.id);
+      await prisma.rentCharge.updateMany({
+        where: { organizationId: c.organizationId, id: { notIn: [onIsland.id, inCity.id] } },
+        data: { status: "PAID" },
+      });
+
+      // 10 mar 12:00 UTC: en la isla ya es 11 de marzo; en Ciudad de México, 10.
+      await prisma.organization.update({ where: { id: c.organizationId }, data: { lastSweepAt: null } });
+      expect(await sweepOrg(c.organizationId, new Date("2030-03-10T12:00:00Z"))).toMatchObject({ overdueCharges: 1 });
+      expect((await prisma.rentCharge.findUniqueOrThrow({ where: { id: onIsland.id } })).status).toBe("OVERDUE");
+      expect((await prisma.rentCharge.findUniqueOrThrow({ where: { id: inCity.id } })).status).toBe("PENDING");
+    } finally {
+      await deleteOrgFixtures(c);
+    }
+  });
 });
 
 describe("pagos parciales", () => {

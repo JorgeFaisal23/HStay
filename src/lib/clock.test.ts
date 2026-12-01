@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TIME_ZONE, isValidTimeZone, zonedNow } from "./clock";
+import { DEFAULT_TIME_ZONE, isValidTimeZone, makeOrgClock, perBuilding, zonedNow } from "./clock";
 import { periodKey } from "./format";
 import { startOfToday } from "./payments";
 
@@ -40,5 +40,59 @@ describe("isValidTimeZone", () => {
   it("acepta identificadores IANA y rechaza lo demás", () => {
     expect(isValidTimeZone("America/Cancun")).toBe(true);
     expect(isValidTimeZone("no-es-zona")).toBe(false);
+  });
+});
+
+describe("makeOrgClock", () => {
+  // 30 nov 23:30 en Ciudad de México = 1 dic 00:30 en Cancún = 1 dic 05:30 UTC.
+  const instant = new Date("2026-12-01T05:30:00Z");
+
+  it("sin zonas propias, todas las propiedades usan la de la arrendadora", () => {
+    const clock = makeOrgClock("America/Mexico_City", [], instant);
+    expect(clock.groups).toHaveLength(1);
+    expect(clock.nowFor("cualquiera").getDate()).toBe(30);
+    expect(clock.now.getDate()).toBe(30);
+  });
+
+  it("una propiedad en otra zona tiene su propio hoy", () => {
+    const clock = makeOrgClock("America/Mexico_City", [{ id: "cancun", timeZone: "America/Cancun" }], instant);
+    expect(clock.nowFor("cancun").getDate()).toBe(1);
+    expect(clock.nowFor("cdmx").getDate()).toBe(30);
+    expect(clock.zoneFor("cancun")).toBe("America/Cancun");
+    expect(clock.zoneFor(null)).toBe("America/Mexico_City");
+    expect(clock.groups.map((g) => g.buildings)).toEqual([{ notIn: ["cancun"] }, { in: ["cancun"] }]);
+  });
+
+  it("una zona igual a la de la arrendadora o inválida no crea grupo", () => {
+    const clock = makeOrgClock(
+      "America/Mexico_City",
+      [
+        { id: "a", timeZone: "America/Mexico_City" },
+        { id: "b", timeZone: "Marte/Olimpo" },
+      ],
+      instant,
+    );
+    expect(clock.groups).toEqual([expect.objectContaining({ buildings: { notIn: [] } })]);
+  });
+});
+
+describe("perBuilding", () => {
+  const instant = new Date("2026-12-01T05:30:00Z");
+  type W = { unit?: { buildingId: object }; day?: number };
+  const scope = (buildingId: object): W => ({ unit: { buildingId } });
+  const build = (now: Date): W => ({ day: now.getDate() });
+
+  it("con una sola zona devuelve la condición sin filtro de propiedad", () => {
+    expect(perBuilding(makeOrgClock(null, [], instant), scope, build)).toEqual({ day: 30 });
+  });
+
+  it("con varias zonas arma un OR por zona", () => {
+    const clock = makeOrgClock("America/Mexico_City", [{ id: "cancun", timeZone: "America/Cancun" }], instant);
+    expect(perBuilding(clock, scope, build)).toEqual({
+      OR: [
+        { AND: [{ unit: { buildingId: { notIn: ["cancun"] } } }, { day: 30 }] },
+        { AND: [{ unit: { buildingId: { in: ["cancun"] } } }, { day: 1 }] },
+      ],
+    });
   });
 });

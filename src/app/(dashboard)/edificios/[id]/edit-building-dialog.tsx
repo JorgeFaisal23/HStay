@@ -25,8 +25,10 @@ export function EditBuildingDialog({
   buildingId,
   defaults,
   currencyLocked,
+  orgTimeZone,
 }: {
   buildingId: string;
+  orgTimeZone: string;
   defaults: BuildingDefaults;
   /** Por qué ya no se puede cambiar la moneda, si es el caso. */
   currencyLocked?: string | null;
@@ -71,7 +73,7 @@ export function EditBuildingDialog({
           </DialogHeader>
 
           <div className="space-y-4 py-4">
-            <BuildingFormFields defaults={defaults} currencyLocked={currencyLocked} />
+            <BuildingFormFields defaults={defaults} currencyLocked={currencyLocked} orgTimeZone={orgTimeZone} />
             <FormError message={error} />
           </div>
 

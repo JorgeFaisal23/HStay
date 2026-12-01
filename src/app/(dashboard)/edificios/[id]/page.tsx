@@ -18,7 +18,7 @@ import { currencyLockReason, getBuildingDetail } from "@/lib/queries/properties"
 import { getOwnerOptions, ownerSinceOptions, statementForBuilding } from "@/lib/queries/owners";
 import { AssignOwnerDialog } from "@/components/owners/assign-owner-dialog";
 import { requireOrgUser } from "@/lib/auth/session";
-import { orgNow } from "@/lib/db/org-clock";
+import { buildingNow, orgTimeZone } from "@/lib/db/org-clock";
 import { canEdit } from "@/lib/permissions";
 import { periodKey, periodLabel, shortDate } from "@/lib/format";
 import { ConfirmDelete } from "@/components/shared/confirm-delete";
@@ -56,7 +56,7 @@ export default async function BuildingDetailPage({
 
   const editable = canEdit(session.role);
   const { owner, ownerSince } = building;
-  const now = await orgNow(db);
+  const now = await buildingNow(db, building.id);
   const [ownerOptions, ownerStatement, currencyLocked] = await Promise.all([
     editable ? getOwnerOptions(db) : [],
     owner && ownerSince ? statementForBuilding(db, { id: building.id, ownerId: owner.id, ownerSince }, now) : null,
@@ -97,8 +97,10 @@ export default async function BuildingDetailPage({
                   city: building.city,
                   notes: building.notes,
                   currency: building.currency,
+                  timeZone: building.timeZone,
                 }}
                 currencyLocked={currencyLocked}
+                orgTimeZone={await orgTimeZone(db)}
               />
               <ButtonLink href={`/unidades/nueva?edificio=${building.id}`}>
                 <Plus className="size-4" aria-hidden />
