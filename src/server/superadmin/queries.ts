@@ -122,7 +122,7 @@ export type OrganizationDetail = NonNullable<Awaited<ReturnType<typeof getOrgani
  * Bloqueo vigente por intentos fallidos de cada correo (acceso u "olvidé mi
  * contraseña"): fecha hasta la que dura, por correo.
  */
-async function lockStatus(emails: (string | null)[]) {
+export async function lockStatus(emails: (string | null)[]) {
   const keyToEmail = new Map<string, string>();
   for (const email of emails) {
     if (!email) continue; // inquilino sin correo: no tiene bloqueos

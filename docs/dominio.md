@@ -34,7 +34,7 @@ Fuente de verdad: [`src/lib/permissions.ts`](../src/lib/permissions.ts) (rutas) 
 
 | Rol | Etiqueta | Entra a | Inicio | Puede |
 |---|---|---|---|---|
-| `SUPERADMIN` | Superadministrador | Solo `/superadmin` | `/superadmin` | Crear arrendadoras, cambiar plan, suspender, cupo de usuarios, equipo de cada una. Ve conteos, no datos de operación, salvo en modo soporte |
+| `SUPERADMIN` | Superadministrador | Solo `/superadmin` | `/superadmin` | Crear arrendadoras, cambiar plan, suspender, cupo de usuarios, equipo de cada una. Ve conteos, no datos de operación, salvo en modo soporte. Ve la bitácora de plataforma (`/superadmin/bitacora`). Si su correo está en `PLATFORM_OWNER_EMAILS` (dueño técnico), además administra a los demás superadministradores en `/superadmin/equipo` |
 | `OWNER` | Arrendador | Todo el panel, incluida `/configuracion` | `/hoy` | Todo: operación, marca, equipo, asignar propiedades a Captura |
 | `ADMIN` | Administrativo | El panel salvo `/configuracion` | `/hoy` | Propiedades, servicios, cobros, inquilinos, reservas, tareas, propietarios. No marca ni equipo |
 | `VIEWER` | Consulta | `/dashboard`, `/calendario`, `/cuenta` | `/dashboard` | Solo lectura. No ve "Hoy" (adeudos y nombres) |
