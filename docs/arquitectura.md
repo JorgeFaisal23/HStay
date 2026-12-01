@@ -85,10 +85,13 @@ Cada candado tiene una prueba de integración que falla sin él. Una escritura c
 
 ## Fechas y zona horaria
 
-- Cada arrendadora tiene su zona en `Organization.timeZone` (IANA, predeterminada `America/Mexico_City`). "Hoy" y el periodo actual salen de `orgNow(db)` (`src/lib/db/org-clock.ts`), que devuelve la hora de pared de esa zona como campos locales de un `Date` (`zonedNow` en `src/lib/clock.ts`). Se le pasa a `startOfToday(now)`, `periodKey(now)`, `buildTodayItems(…, now)`, etc. El barrido lo calcula igual con la zona de la arrendadora.
+- Cada arrendadora tiene su zona en `Organization.timeZone` (IANA, predeterminada `America/Mexico_City`) y cada propiedad puede tener la suya en `Building.timeZone` (`NULL` = la de la arrendadora). Se eligen en Personalización y al editar la propiedad, de una lista corta ([`src/lib/time-zones.ts`](../src/lib/time-zones.ts)).
+- `orgClock(db)` ([`src/lib/db/org-clock.ts`](../src/lib/db/org-clock.ts)) arma el reloj de la petición (`makeOrgClock` en `src/lib/clock.ts`): `clock.now` es la hora de pared de la arrendadora y `clock.nowFor(buildingId)` la de una propiedad. `zonedNow` devuelve esa hora como campos locales de un `Date`, que se pasa a `startOfToday(now)`, `periodKey(now)`, etc.
+- **Lo que pasa en una propiedad usa su zona:** vencimientos de cargos y contratos (barrido), pendientes de "Hoy", días que le quedan a un contrato, fecha futura de un comprobante o de una entrega, "Terminar hoy", estado de cuenta del propietario. Para filtrar en la base con el "hoy" de cada propiedad se usa `perBuilding(clock, alcance, condición)`, que con una sola zona no agrega nada.
+- **Lo que es de toda la arrendadora usa su zona:** el mes que se muestra por omisión en Cobros, Servicios, Reportes, Calendario y Captura, y la fecha del encabezado de "Hoy".
 - Ese `Date` no es un instante real: nunca se guarda. Las marcas de tiempo (`createdAt`, `paidAt`, `endedAt`…) siguen siendo `new Date()`.
 - El proceso sigue en UTC a propósito: las fechas de calendario se guardan a mediodía o medianoche local del servidor (`parseDateInput`), y cambiar `TZ` haría que las guardadas a medianoche se mostraran un día antes. Por eso no se aplicó el paliativo `TZ=America/Mexico_City` ([decisión 009](decisiones/009-zona-horaria-por-arrendadora.md)).
-- En código de servidor no uses `startOfToday()` ni `periodKey(new Date())` sin `now`: pide `await orgNow(db)`.
+- En código de servidor no uses `startOfToday()` ni `periodKey(new Date())` sin `now`: pide `await buildingNow(db, buildingId)` para algo de una propiedad, u `orgClock(db)` / `orgNow(db)` para algo de toda la arrendadora.
 - Las horas que ve el usuario se pintan en la zona del navegador con `LocalTime`.
 
 ## Procesos periódicos

@@ -2,6 +2,7 @@ import type { Tone } from "@/lib/labels";
 import { startOfToday } from "@/lib/payments";
 import { daysBetween } from "@/lib/format";
 import type { Currency } from "@/lib/currency";
+import { zonedNow, type OrgClock } from "@/lib/clock";
 
 /**
  * "Hoy": lo que necesita atención, armado a partir de los datos.
@@ -124,7 +125,14 @@ export type TodayItem = {
 };
 
 /** Unidad del pendiente; `currency` es la de su propiedad (pesos si falta). */
-type Place = { unitId: string; unitCode: string; buildingName: string; currency?: Currency };
+type Place = {
+  unitId: string;
+  unitCode: string;
+  /** Decide el "hoy" del pendiente (cada propiedad puede tener su zona). */
+  buildingId?: string;
+  buildingName: string;
+  currency?: Currency;
+};
 
 export type TodayInput = {
   /** Periodo en curso, "YYYY-MM". */
@@ -218,10 +226,29 @@ function namesList(names: string[], max = 2) {
   return `${unique.slice(0, max).join(", ")} y ${unique.length - max} más`;
 }
 
-export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[] {
-  const today = startOfToday(now);
-  const inWindow = (date: Date) => {
-    const days = dayOffset(date, today);
+/**
+ * `clock`: el reloj de la arrendadora (cada pendiente cuenta los días con el
+ * "hoy" de su propiedad) o, en pruebas, una sola hora de pared para todo.
+ */
+export function buildTodayItems(input: TodayInput, clock: Pick<OrgClock, "nowFor" | "zoneFor"> | Date = new Date()): TodayItem[] {
+  const fixed = clock instanceof Date ? clock : null;
+  const todayCache = new Map<string, Date>();
+  const todayOf = (place: { buildingId?: string }) => {
+    const key = place.buildingId ?? "";
+    let value = todayCache.get(key);
+    if (!value) {
+      value = startOfToday(fixed ?? (clock as OrgClock).nowFor(place.buildingId));
+      todayCache.set(key, value);
+    }
+    return value;
+  };
+  /** Días de calendario de hoy a la fecha, en la propiedad del pendiente. */
+  const daysTo = (date: Date, place: { buildingId?: string }) => dayOffset(date, todayOf(place));
+  /** Igual, para un instante real (createdAt): primero se pasa a la hora de la propiedad. */
+  const daysSince = (instant: Date, place: { buildingId?: string }) =>
+    daysTo(fixed ? instant : zonedNow((clock as OrgClock).zoneFor(place.buildingId), instant), place);
+  const inWindow = (date: Date, place: { buildingId?: string }) => {
+    const days = daysTo(date, place);
     return days >= 0 && days < LOOKAHEAD_DAYS;
   };
   const items: TodayItem[] = [];
@@ -239,7 +266,7 @@ export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[
       place: placeLabel(proof),
       person: { role: "Inquilino", name: proof.tenantName },
       date: proof.submittedAt,
-      days: dayOffset(proof.submittedAt, today),
+      days: daysSince(proof.submittedAt, proof),
       dateKind: "event",
       datePrefix: "Enviado",
       amount: proof.amount,
@@ -274,7 +301,7 @@ export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[
       place: placeLabel(charge),
       person: { role: "Inquilino", name: charge.tenantName },
       date: charge.dueDate,
-      days: dayOffset(charge.dueDate, today),
+      days: daysTo(charge.dueDate, charge),
       dateKind: "deadline",
       amount: Math.max(0, charge.amount - charge.paidAmount),
       currency: charge.currency,
@@ -297,7 +324,8 @@ export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[
 
   if (input.missingCharges.length > 0) {
     const count = input.missingCharges.length;
-    const first = input.missingCharges.reduce((min, c) => (c.dueDate < min ? c.dueDate : min), input.missingCharges[0].dueDate);
+    const earliest = input.missingCharges.reduce((min, c) => (c.dueDate < min.dueDate ? c : min), input.missingCharges[0]);
+    const first = earliest.dueDate;
     items.push({
       key: `generate:${input.period}`,
       group: "cobros",
@@ -310,7 +338,7 @@ export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[
       place: namesList(input.missingCharges.map((c) => c.buildingName)),
       person: { role: count === 1 ? "Inquilino" : "Inquilinos", name: namesList(input.missingCharges.map((c) => c.tenantName)) },
       date: first,
-      days: dayOffset(first, today),
+      days: daysTo(first, earliest),
       dateKind: "deadline",
       note: "Sin el cargo no se puede registrar el pago ni avisar si se atrasa.",
       action: { kind: "generate", period: input.period, count },
@@ -320,7 +348,7 @@ export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[
   // ---------------------------------------------------------------- estancias
   const cleaningByBooking = new Map(input.cleaningTasks.map((t) => [t.bookingId, t]));
   for (const booking of input.bookings) {
-    if (inWindow(booking.checkIn)) {
+    if (inWindow(booking.checkIn, booking)) {
       const nights = Math.max(1, daysBetween(booking.checkIn, booking.checkOut));
       items.push({
         key: `arrival:${booking.id}`,
@@ -331,14 +359,14 @@ export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[
         place: placeLabel(booking),
         person: { role: "Huésped", name: booking.guestName },
         date: booking.checkIn,
-        days: dayOffset(booking.checkIn, today),
+        days: daysTo(booking.checkIn, booking),
         dateKind: "event",
         note: `${nights === 1 ? "1 noche" : `${nights} noches`} · ${booking.guests === 1 ? "1 huésped" : `${booking.guests} huéspedes`}`,
         action: { kind: "link", href: `/unidades/${booking.unitId}`, label: "Ver unidad" },
       });
     }
 
-    if (inWindow(booking.checkOut)) {
+    if (inWindow(booking.checkOut, booking)) {
       // Si otro huésped entra a la misma unidad el día que este sale, la
       // limpieza no puede esperar.
       const turnover = input.bookings.some(
@@ -359,7 +387,7 @@ export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[
           person: { role: "Huésped", name: booking.guestName },
           assignee: planned ? task.assigneeName : null,
           date: booking.checkOut,
-          days: dayOffset(booking.checkOut, today),
+          days: daysTo(booking.checkOut, booking),
           dateKind: "event",
           note: turnover ? "Entra otro huésped el mismo día." : "No hay otra llegada ese día.",
           action: {
@@ -387,7 +415,7 @@ export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[
       place: placeLabel(expense),
       person: expense.createdByName ? { role: "Cerró", name: expense.createdByName } : null,
       date: expense.spentOn,
-      days: dayOffset(expense.spentOn, today),
+      days: daysTo(expense.spentOn, expense),
       dateKind: "event",
       amount: expense.amount,
       currency: expense.currency,
@@ -425,7 +453,7 @@ export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[
         : null,
       assignee: repair.assigneeName,
       date: repair.reportedAt,
-      days: dayOffset(repair.reportedAt, today),
+      days: daysSince(repair.reportedAt, repair),
       dateKind: "event",
       datePrefix: "Reportada",
       action: {
@@ -446,7 +474,7 @@ export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[
       person: null,
       assignee: cleaning.assigneeName,
       date: cleaning.dueDate,
-      days: dayOffset(cleaning.dueDate, today),
+      days: daysTo(cleaning.dueDate, cleaning),
       dateKind: "deadline",
       note: "La salida ya pasó y nadie la ha marcado como hecha.",
       action: {
@@ -457,7 +485,7 @@ export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[
   }
 
   for (const lease of input.moveIns) {
-    if (!inWindow(lease.startDate)) continue;
+    if (!inWindow(lease.startDate, lease)) continue;
     items.push({
       key: `move-in:${lease.id}`,
       group: "estancias",
@@ -467,7 +495,7 @@ export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[
       place: placeLabel(lease),
       person: { role: "Inquilino", name: lease.tenantName },
       date: lease.startDate,
-      days: dayOffset(lease.startDate, today),
+      days: daysTo(lease.startDate, lease),
       dateKind: "event",
       note: "Empieza su contrato.",
       action: { kind: "link", href: `/inquilinos/${lease.tenantId}`, label: "Ver ficha" },
@@ -476,7 +504,7 @@ export function buildTodayItems(input: TodayInput, now = new Date()): TodayItem[
 
   // ---------------------------------------------------------------- contratos
   for (const lease of input.expiringLeases) {
-    const days = dayOffset(lease.endDate, today);
+    const days = daysTo(lease.endDate, lease);
     if (days < 0 || days > LEASE_WARNING_DAYS) continue;
     items.push({
       key: `lease:${lease.id}`,

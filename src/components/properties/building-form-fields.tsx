@@ -1,7 +1,9 @@
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Field, NativeSelect } from "@/components/shared/form-field";
+import { TimeZoneSelect } from "@/components/shared/time-zone-select";
 import { CURRENCIES, CURRENCY_LABELS, type Currency } from "@/lib/currency";
+import { timeZoneShortLabel } from "@/lib/time-zones";
 
 export type BuildingDefaults = {
   name: string;
@@ -9,14 +11,19 @@ export type BuildingDefaults = {
   city: string | null;
   notes: string | null;
   currency: Currency;
+  /** `null`: la de la arrendadora. */
+  timeZone: string | null;
 };
 
 /** Campos de una propiedad, compartidos por el alta y la edición. */
 export function BuildingFormFields({
   defaults,
   currencyLocked,
+  orgTimeZone,
 }: {
   defaults?: BuildingDefaults;
+  /** Zona de la arrendadora: la que usa la propiedad si no elige otra. */
+  orgTimeZone: string;
   /** Si la moneda ya no se puede cambiar, por qué (ver currencyLockReason). */
   currencyLocked?: string | null;
 }) {
@@ -85,6 +92,19 @@ export function BuildingFormFields({
           ) : null}
         </Field>
       </div>
+
+      <Field
+        label="Zona horaria"
+        htmlFor="timeZone"
+        hint={`Decide qué día es hoy para sus vencimientos y su agenda. La de tu arrendadora es ${timeZoneShortLabel(orgTimeZone)}; cámbiala solo si la propiedad está en otra.`}
+      >
+        <TimeZoneSelect
+          id="timeZone"
+          name="timeZone"
+          defaultValue={defaults?.timeZone}
+          inheritFrom={orgTimeZone}
+        />
+      </Field>
 
       <Field label="Notas" htmlFor="notes">
         <Textarea

@@ -212,6 +212,9 @@ model Building {
   notes          String?
   /// Moneda de rentas, reservas, cargos y gastos de esta propiedad y sus unidades.
   currency       Currency     @default(MXN)
+  /// Zona horaria IANA de la propiedad cuando no es la de la arrendadora
+  /// (`Organization.timeZone`). Decide qué día es hoy para sus vencimientos.
+  timeZone       String?
   /// Propietario del inmueble cuando no es la arrendadora (rol PROPERTY_OWNER).
   ownerId        String?
   owner          User?        @relation("BuildingOwner", fields: [ownerId], references: [id], onDelete: SetNull)

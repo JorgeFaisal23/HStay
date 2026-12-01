@@ -1,11 +1,11 @@
 import type { OrgDb } from "@/lib/db/scoped";
 import { toNumber, daysBetween, periodKey } from "@/lib/format";
-import { orgNow } from "@/lib/db/org-clock";
+import { orgClock } from "@/lib/db/org-clock";
 
 /** Listado de inquilinos con el estado de su contrato y de su último pago. */
 export async function getTenants(db: OrgDb) {
-  const now = await orgNow(db);
-  const period = periodKey(now);
+  const clock = await orgClock(db);
+  const period = periodKey(clock.now);
 
   const tenants = await db.user.findMany({
     where: { role: "TENANT" },
@@ -27,7 +27,7 @@ export async function getTenants(db: OrgDb) {
             select: {
               id: true,
               code: true,
-              building: { select: { name: true, currency: true } },
+              building: { select: { id: true, name: true, currency: true } },
             },
           },
           rentCharges: {
@@ -57,14 +57,14 @@ export async function getTenants(db: OrgDb) {
       rentAmount: lease ? toNumber(lease.rentAmount) : null,
       currency: lease?.unit.building.currency ?? "MXN",
       endDate: lease?.endDate ?? null,
-      daysLeft: lease ? daysBetween(now, lease.endDate) : null,
+      daysLeft: lease ? daysBetween(clock.nowFor(lease.unit.building.id), lease.endDate) : null,
       currentChargeStatus: charge?.status ?? null,
     };
   });
 }
 
 export async function getTenantDetail(db: OrgDb, tenantId: string) {
-  const now = await orgNow(db);
+  const clock = await orgClock(db);
   const tenant = await db.user.findFirst({
     where: { id: tenantId, role: "TENANT" },
     select: {
@@ -145,7 +145,7 @@ export async function getTenantDetail(db: OrgDb, tenantId: string) {
           depositAmount: toNumber(activeLease.depositAmount),
           paymentDay: activeLease.paymentDay,
           currency: activeLease.unit.building.currency,
-          daysLeft: daysBetween(now, activeLease.endDate),
+          daysLeft: daysBetween(clock.nowFor(activeLease.unit.building.id), activeLease.endDate),
           unit: {
             id: activeLease.unit.id,
             code: activeLease.unit.code,

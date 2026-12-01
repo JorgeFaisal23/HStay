@@ -1,7 +1,7 @@
 import type { OrgDb } from "@/lib/db/scoped";
 import type { StayRates } from "@/lib/rates";
 import { toNumber, periodKey } from "@/lib/format";
-import { orgNow } from "@/lib/db/org-clock";
+import { buildingNow, orgNow } from "@/lib/db/org-clock";
 
 /**
  * Consultas de propiedades. Devuelven objetos planos (Decimal ya convertido a
@@ -105,7 +105,7 @@ export async function getBuildingsOverview(db: OrgDb) {
 }
 
 export async function getBuildingDetail(db: OrgDb, buildingId: string) {
-  const now = await orgNow(db);
+  const now = await buildingNow(db, buildingId);
 
   const building = await db.building.findUnique({
     where: { id: buildingId },
@@ -142,6 +142,7 @@ export async function getBuildingDetail(db: OrgDb, buildingId: string) {
     city: building.city,
     notes: building.notes,
     currency: building.currency,
+    timeZone: building.timeZone,
     owner: building.owner,
     ownerSince: building.ownerSince,
     serviceAccounts: building.serviceAccounts.map((a) => ({
@@ -177,7 +178,9 @@ export async function getBuildingDetail(db: OrgDb, buildingId: string) {
 }
 
 export async function getUnitDetail(db: OrgDb, unitId: string) {
-  const now = await orgNow(db);
+  // La hora de la propiedad de la unidad (si la unidad no existe, da igual).
+  const buildingId = (await db.unit.findUnique({ where: { id: unitId }, select: { buildingId: true } }))?.buildingId;
+  const now = await buildingNow(db, buildingId);
 
   const unit = await db.unit.findUnique({
     where: { id: unitId },

@@ -32,7 +32,7 @@ export default async function BuildingsPage() {
             ? "Registra tu primer inmueble para empezar."
             : `${buildings.length} ${buildings.length === 1 ? "propiedad" : "propiedades"} · ${totalOccupied} de ${totalUnits} unidades ocupadas.`
         }
-        action={editable ? <NewBuildingDialog /> : null}
+        action={editable ? <NewBuildingDialog orgTimeZone={org.timeZone} /> : null}
       />
 
       {buildings.length > 0 ? (
@@ -44,7 +44,7 @@ export default async function BuildingsPage() {
           icon={Building2}
           title="Todavía no hay propiedades"
           description="Una propiedad es el inmueble que agrupa tus unidades en renta: un edificio, una casa o un local. Empieza por darla de alta y después agregas los cuartos."
-          actions={editable ? <NewBuildingDialog /> : undefined}
+          actions={editable ? <NewBuildingDialog orgTimeZone={org.timeZone} /> : undefined}
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

@@ -1,6 +1,6 @@
 import type { OrgDb } from "@/lib/db/scoped";
 import { toNumber, daysBetween } from "@/lib/format";
-import { orgNow } from "@/lib/db/org-clock";
+import { orgClock } from "@/lib/db/org-clock";
 
 /**
  * Datos del portal del inquilino.
@@ -9,7 +9,8 @@ import { orgNow } from "@/lib/db/org-clock";
  * información de otras unidades ni de otros inquilinos.
  */
 export async function getPortalData(db: OrgDb, userId: string) {
-  const now = await orgNow(db);
+  const clock = await orgClock(db);
+  const now = clock.now;
 
   const [lease, booking, organization, rentCharges] = await Promise.all([
     db.lease.findFirst({
@@ -30,7 +31,7 @@ export async function getPortalData(db: OrgDb, userId: string) {
             bathrooms: true,
             sizeM2: true,
             description: true,
-            building: { select: { name: true, address: true, city: true, currency: true } },
+            building: { select: { id: true, name: true, address: true, city: true, currency: true } },
             serviceAccounts: {
               select: {
                 type: true,
@@ -129,7 +130,7 @@ export async function getPortalData(db: OrgDb, userId: string) {
           id: lease.id,
           startDate: lease.startDate,
           endDate: lease.endDate,
-          daysLeft: daysBetween(now, lease.endDate),
+          daysLeft: daysBetween(clock.nowFor(lease.unit.building.id), lease.endDate),
           rentAmount: toNumber(lease.rentAmount),
           depositAmount: toNumber(lease.depositAmount),
           paymentDay: lease.paymentDay,

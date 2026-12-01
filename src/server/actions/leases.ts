@@ -7,7 +7,7 @@ import { requireOrgUserAction } from "@/lib/auth/session";
 import type { OrgDb } from "@/lib/db/scoped";
 import { periodKey } from "@/lib/format";
 import { startOfToday } from "@/lib/payments";
-import { orgNow } from "@/lib/db/org-clock";
+import { buildingNow } from "@/lib/db/org-clock";
 import { logAction } from "@/server/actions/audit";
 import type { ActionResult } from "@/lib/action-result";
 import {
@@ -195,7 +195,15 @@ export async function endLease(leaseId: string, formData: FormData): Promise<Act
 
   const lease = await db.lease.findFirst({
     where: { id: leaseId, status: "ACTIVE" },
-    select: { id: true, unitId: true, tenantId: true, startDate: true, endDate: true, tenant: { select: { name: true } } },
+    select: {
+      id: true,
+      unitId: true,
+      tenantId: true,
+      startDate: true,
+      endDate: true,
+      tenant: { select: { name: true } },
+      unit: { select: { buildingId: true } },
+    },
   });
   if (!lease) return { error: "No se encontró un contrato vigente." };
 
@@ -205,7 +213,7 @@ export async function endLease(leaseId: string, formData: FormData): Promise<Act
     return { error: "Para extender el contrato usa Renovar." };
   }
 
-  const now = await orgNow(db);
+  const now = await buildingNow(db, lease.unit.buildingId);
   const endsNow = endDate < startOfToday(now) || parsed.data.endDate === toInput(now);
 
   await db.$transaction(async (tx) => {

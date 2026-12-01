@@ -51,6 +51,7 @@ export default async function BrandPage() {
           fontFamily: org.fontFamily,
           contactEmail: org.contactEmail,
           contactPhone: org.contactPhone,
+          timeZone: org.timeZone,
         }}
       />
     </>

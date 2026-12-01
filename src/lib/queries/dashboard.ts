@@ -1,7 +1,7 @@
 import type { OrgDb } from "@/lib/db/scoped";
 import { periodKey, toNumber, daysBetween } from "@/lib/format";
 import { ACCOUNT_CURRENCY, accountCurrency, totalByCurrency } from "@/lib/currency";
-import { orgNow } from "@/lib/db/org-clock";
+import { orgClock } from "@/lib/db/org-clock";
 
 /**
  * Consultas del resumen. Todo el cálculo vive aquí para que la página solo se
@@ -11,7 +11,8 @@ import { orgNow } from "@/lib/db/org-clock";
 const DAYS_BEFORE_EXPIRY_WARNING = 60;
 
 export async function getDashboardData(db: OrgDb) {
-  const now = await orgNow(db);
+  const clock = await orgClock(db);
+  const now = clock.now;
   const period = periodKey(now);
 
   const [units, rentCharges, serviceCharges, leases, upcomingBookings, serviceAccounts] =
@@ -45,7 +46,7 @@ export async function getDashboardData(db: OrgDb) {
           endDate: true,
           tenant: { select: { id: true, name: true } },
           unit: {
-            select: { id: true, code: true, building: { select: { name: true } } },
+            select: { id: true, code: true, building: { select: { id: true, name: true } } },
           },
         },
         orderBy: { endDate: "asc" },
@@ -97,8 +98,10 @@ export async function getDashboardData(db: OrgDb) {
   // Cuántas cuentas de servicio siguen sin monto capturado este mes.
   const servicesMissing = serviceAccounts - serviceCharges.length;
 
+  // Días que le quedan a cada contrato, con el "hoy" de su propiedad.
+  const daysLeftOf = (lease: (typeof leases)[number]) => daysBetween(clock.nowFor(lease.unit.building.id), lease.endDate);
   const expiringSoon = leases.filter((lease) => {
-    const days = daysBetween(now, lease.endDate);
+    const days = daysLeftOf(lease);
     return days >= 0 && days <= DAYS_BEFORE_EXPIRY_WARNING;
   });
 
@@ -142,7 +145,7 @@ export async function getDashboardData(db: OrgDb) {
       unitCode: lease.unit.code,
       buildingName: lease.unit.building.name,
       endDate: lease.endDate,
-      daysLeft: daysBetween(now, lease.endDate),
+      daysLeft: daysLeftOf(lease),
     })),
     upcomingBookings: upcomingBookings.map((b) => ({
       id: b.id,

@@ -1,7 +1,9 @@
 import type { OrgDb } from "@/lib/db/scoped";
 import { toNumber } from "@/lib/format";
 import { startOfToday } from "@/lib/payments";
-import { orgNow } from "@/lib/db/org-clock";
+import { orgClock } from "@/lib/db/org-clock";
+import { perBuilding } from "@/lib/clock";
+import type { Prisma } from "@/generated/prisma/client";
 
 /**
  * Consultas de tareas de operación y gastos. Ninguna trae las fotos: se piden
@@ -12,7 +14,7 @@ import { orgNow } from "@/lib/db/org-clock";
 const unitSelect = {
   id: true,
   code: true,
-  building: { select: { name: true, address: true, currency: true } },
+  building: { select: { id: true, name: true, address: true, currency: true } },
 } as const;
 
 /** Quién puede tener tareas asignadas: Operación y el equipo, con acceso activo. */
@@ -132,7 +134,18 @@ export async function getMyTasks(db: OrgDb, userId: string) {
   const cleaningUnits = open.filter((t) => t.kind === "CLEANING" && t.dueDate).map((t) => t.unitId);
   const arrivals = cleaningUnits.length
     ? await db.booking.findMany({
-        where: { unitId: { in: cleaningUnits }, status: "CONFIRMED", checkIn: { gte: startOfToday(await orgNow(db)) } },
+        where: {
+          unitId: { in: cleaningUnits },
+          status: "CONFIRMED",
+          // Desde el "hoy" de la propiedad de cada unidad.
+          AND: [
+            perBuilding<Prisma.BookingWhereInput>(
+              await orgClock(db),
+              (buildingId) => ({ unit: { buildingId } }),
+              (now) => ({ checkIn: { gte: startOfToday(now) } }),
+            ),
+          ],
+        },
         select: { unitId: true, checkIn: true },
       })
     : [];

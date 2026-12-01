@@ -66,3 +66,93 @@ export function zonedNow(timeZone: string | null | undefined, now = new Date()):
     now.getMilliseconds(),
   );
 }
+
+/** Propiedades con zona propia (las demás usan la de la arrendadora). */
+export type ZoneOverride = { id: string; timeZone: string | null };
+
+/** Grupo de propiedades que comparten zona y, por lo tanto, "hoy". */
+export type ZoneGroup = {
+  timeZone: string;
+  now: Date;
+  /** Filtro por propiedad: las de la lista (`in`) o todas menos esas (`notIn`). */
+  buildings: { in: string[] } | { notIn: string[] };
+};
+
+/**
+ * Reloj de una arrendadora con propiedades en varias zonas.
+ *
+ * - `now` / `timeZone`: los de la arrendadora; deciden el mes que se muestra
+ *   por omisión en pantallas de toda la arrendadora (Cobros, Servicios…).
+ * - `nowFor(buildingId)`: la hora de pared de esa propiedad; decide vencimientos,
+ *   "hoy" y fechas futuras de lo que pasa ahí.
+ * - `groups`: una entrada por zona distinta, para armar filtros en la base
+ *   (ver `perBuilding`). Con una sola zona, hay un solo grupo.
+ */
+export type OrgClock = {
+  timeZone: string;
+  now: Date;
+  zoneFor(buildingId: string | null | undefined): string;
+  nowFor(buildingId: string | null | undefined): Date;
+  groups: ZoneGroup[];
+};
+
+function resolveZone(timeZone: string | null | undefined, fallback: string) {
+  return timeZone && isValidTimeZone(timeZone) ? timeZone : fallback;
+}
+
+export function makeOrgClock(
+  orgTimeZone: string | null | undefined,
+  overrides: ZoneOverride[],
+  instant = new Date(),
+): OrgClock {
+  const timeZone = resolveZone(orgTimeZone, DEFAULT_TIME_ZONE);
+  const zoneById = new Map<string, string>();
+  for (const building of overrides) {
+    const zone = resolveZone(building.timeZone, timeZone);
+    if (zone !== timeZone) zoneById.set(building.id, zone);
+  }
+
+  const nowByZone = new Map<string, Date>();
+  const nowIn = (zone: string) => {
+    let value = nowByZone.get(zone);
+    if (!value) {
+      value = zonedNow(zone, instant);
+      nowByZone.set(zone, value);
+    }
+    return value;
+  };
+
+  const idsByZone = new Map<string, string[]>();
+  for (const [id, zone] of zoneById) idsByZone.set(zone, [...(idsByZone.get(zone) ?? []), id]);
+
+  const groups: ZoneGroup[] = [
+    { timeZone, now: nowIn(timeZone), buildings: { notIn: [...zoneById.keys()] } },
+    ...[...idsByZone].map(([zone, ids]) => ({ timeZone: zone, now: nowIn(zone), buildings: { in: ids } })),
+  ];
+
+  const zoneFor = (buildingId: string | null | undefined) => (buildingId && zoneById.get(buildingId)) || timeZone;
+  return {
+    timeZone,
+    now: nowIn(timeZone),
+    zoneFor,
+    nowFor: (buildingId) => nowIn(zoneFor(buildingId)),
+    groups,
+  };
+}
+
+/**
+ * Condición de Prisma que usa el "hoy" de cada propiedad: `build(now)` para
+ * cada zona, limitada a sus propiedades con `scope`. Con una sola zona
+ * devuelve `build(now)` tal cual, sin filtro extra.
+ *
+ *   perBuilding(clock, (b) => ({ lease: { unit: { buildingId: b } } }),
+ *               (now) => ({ dueDate: { lt: startOfToday(now) } }))
+ */
+export function perBuilding<W extends object>(
+  clock: Pick<OrgClock, "groups">,
+  scope: (buildings: ZoneGroup["buildings"]) => W,
+  build: (now: Date) => W,
+): W {
+  if (clock.groups.length === 1) return build(clock.groups[0].now);
+  return { OR: clock.groups.map((group) => ({ AND: [scope(group.buildings), build(group.now)] })) } as unknown as W;
+}

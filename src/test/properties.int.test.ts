@@ -77,6 +77,22 @@ describe("editar y eliminar propiedades", () => {
     expect((await prisma.building.findUniqueOrThrow({ where: { id: b.building.id } })).name).not.toBe("Torre Nueva");
   });
 
+  it("guarda la zona horaria propia, la quita con vacío y rechaza una inválida", async () => {
+    const fields = { buildingId: a.building.id, name: "Torre Nueva", address: "Av. Siempre Viva 742" };
+    const zoneOf = async () => (await prisma.building.findUniqueOrThrow({ where: { id: a.building.id } })).timeZone;
+
+    expect(await updateBuilding({}, form({ ...fields, timeZone: "America/Cancun" }))).toEqual({ ok: true });
+    expect(await zoneOf()).toBe("America/Cancun");
+
+    expect(await updateBuilding({}, form({ ...fields, timeZone: "Marte/Olimpo" }))).toEqual({
+      error: "Elige una zona horaria de la lista.",
+    });
+    expect(await zoneOf()).toBe("America/Cancun");
+
+    expect(await updateBuilding({}, form({ ...fields, timeZone: "" }))).toEqual({ ok: true });
+    expect(await zoneOf()).toBeNull();
+  });
+
   it("no elimina una propiedad con contratos vigentes ni la de otra arrendadora", async () => {
     expect(await deleteBuilding(a.building.id)).toEqual({ error: expect.stringMatching(/contratos vigentes/) });
     expect(await deleteBuilding(b.building.id)).toHaveProperty("error");

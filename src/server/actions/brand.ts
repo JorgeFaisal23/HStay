@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireOrgUserAction } from "@/lib/auth/session";
 import { logAction } from "@/server/actions/audit";
 import type { ActionResult } from "@/lib/action-result";
+import { parseTimeZone } from "@/lib/time-zones";
 
 /** Límite del logo. Se guarda como data URL en la base para no depender de un
  *  servicio de almacenamiento durante la demo. */
@@ -41,6 +42,10 @@ export async function updateBrand(
     return { error: parsed.error.issues[0]?.message ?? "Revisa los datos." };
   }
 
+  // La arrendadora siempre tiene zona: sin el campo se conserva la actual.
+  const timeZone = parseTimeZone(formData.get("timeZone"));
+  if (timeZone === undefined) return { error: "Elige una zona horaria de la lista." };
+
   // El logo llega como data URL desde el navegador; se valida el tamaño porque
   // va directo a una columna de texto.
   const logoField = formData.get("logoUrl");
@@ -69,6 +74,7 @@ export async function updateBrand(
       fontFamily: parsed.data.fontFamily,
       contactEmail: parsed.data.contactEmail || null,
       contactPhone: parsed.data.contactPhone || null,
+      ...(timeZone ? { timeZone } : {}),
       ...(logoUrl !== undefined ? { logoUrl } : {}),
     },
   });

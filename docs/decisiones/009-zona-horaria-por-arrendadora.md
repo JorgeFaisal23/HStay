@@ -1,6 +1,6 @@
 # 009 · "Hoy" en la zona horaria de cada arrendadora
 
-**Estado:** Aceptada por Jorge el 2026-11-30 (D3). Implementada en la PR #20 (punto 2); el punto 1 se descartó, ver "Implementación".
+**Estado:** Aceptada por Jorge el 2026-11-30 (D3). Implementada en la PR #20 (punto 2); el punto 1 se descartó, ver "Implementación". Ampliada a zona por propiedad el 2026-12-01 (Jorge: "no debe estar limitado a una sola zona horaria").
 
 ## Contexto
 
@@ -25,3 +25,11 @@
 - El paliativo `TZ=America/Mexico_City` **no se aplicó**: las fechas de calendario se guardan a mediodía o a medianoche local del proceso, y con otra `TZ` las de medianoche (por ejemplo, la fecha de una entrega al propietario) se verían un día antes. Se fue directo al punto 2.
 - `Organization.timeZone` (migración `organization_time_zone`, aditiva). Sin pantalla para elegirla todavía: se ajusta en la base hasta que exista (con la skill `impeccable`).
 - `zonedNow` / `orgNow` / `orgTimeZone`; pruebas de borde en `src/lib/clock.test.ts`. Detalle en [`docs/arquitectura.md`](../arquitectura.md#fechas-y-zona-horaria).
+
+## Zona por propiedad (2026-12-01)
+
+Jorge pidió no limitar una arrendadora a una sola zona y eligió definirla por propiedad (frente a por unidad o solo por arrendadora).
+
+- `Building.timeZone` opcional (migración `building_time_zone`, aditiva); vacía = la de la arrendadora, así quien opera en una sola zona no tiene que hacer nada.
+- Vencimientos, "Hoy", el barrido y las validaciones de fecha de una propiedad usan su zona; el mes por omisión de las pantallas generales usa la de la arrendadora. Detalle en [`docs/arquitectura.md`](../arquitectura.md#fechas-y-zona-horaria).
+- Selector con la skill `impeccable`: `TimeZoneSelect`, en Personalización y en el formulario de la propiedad ([`DESIGN.md`](../../DESIGN.md)).
