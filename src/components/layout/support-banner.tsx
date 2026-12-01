@@ -35,7 +35,8 @@ export function SupportBanner({ session, orgName }: { session: EffectiveSession;
           {access === "READ"
             ? "no puedes hacer cambios."
             : "lo que cambies queda en su bitácora a tu nombre."}{" "}
-          Termina a las <LocalTime value={expiresAt} />.
+          {/* Sin punto final: la hora ya puede terminar en "p.m." */}
+          Termina a las <LocalTime value={expiresAt} />
         </p>
         <form action={endSupportSession}>
           <Button type="submit" size="sm" variant="outline">

@@ -375,7 +375,13 @@ describe("salir", () => {
     await enter(a, { reason: "Revisar el contrato de la unidad 101" });
     const notices = await recentSupportSessions(createOrgDb(a.organizationId));
     expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({ reason: "Revisar el contrato de la unidad 101", staffName: "Staff", endedAt: null });
+    expect(notices[0]).toMatchObject({
+      reason: "Revisar el contrato de la unidad 101",
+      staffName: "Staff",
+      endedAt: null,
+      access: "EDIT",
+      target: { name: a.owner.name, role: "OWNER" },
+    });
     expect(await recentSupportSessions(createOrgDb(b.organizationId))).toHaveLength(0);
   });
 });

@@ -17,7 +17,9 @@ export async function recentSupportSessions(db: Pick<OrgDb, "supportSession">, n
       startedAt: true,
       expiresAt: true,
       endedAt: true,
+      access: true,
       superadmin: { select: { name: true } },
+      targetUser: { select: { name: true, role: true } },
     },
   });
   return rows.map((row) => ({
@@ -27,6 +29,9 @@ export async function recentSupportSessions(db: Pick<OrgDb, "supportSession">, n
     /** Hasta cuándo duró, o null si sigue abierta. */
     endedAt: row.endedAt ?? (row.expiresAt <= now ? row.expiresAt : null),
     staffName: row.superadmin.name,
+    /** Como quién entró; null en las sesiones anteriores a la suplantación (Administrativo). */
+    target: row.targetUser,
+    access: row.access,
   }));
 }
 
