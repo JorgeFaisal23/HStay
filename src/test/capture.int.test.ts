@@ -14,7 +14,7 @@ const actor = vi.hoisted(() => ({ orgId: "", userId: "", role: "OWNER" as string
 vi.mock("@/lib/auth/session", async () => {
   const { createOrgDb } = await import("@/lib/db/scoped");
   const context = () => ({
-    session: { sub: actor.userId, role: actor.role, orgId: actor.orgId },
+    session: { sub: actor.userId, actorId: actor.userId, role: actor.role, orgId: actor.orgId },
     orgId: actor.orgId,
     db: createOrgDb(actor.orgId),
   });

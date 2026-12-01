@@ -1,10 +1,10 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { createSession } from "@/lib/auth/session";
-import type { SessionPayload, SupportClaim } from "@/lib/auth/jwt";
+import type { SessionPayload, SupportAccess, SupportClaim, SupportTarget } from "@/lib/auth/jwt";
 import type { SupportEndReason } from "@/generated/prisma/enums";
-import { SUPPORT_DURATION_HOURS } from "@/lib/support";
-import { SUPPORT_ACTOR_LABEL, SUPPORT_END_REASON_LABELS } from "@/lib/labels";
+import { SUPPORT_ACCESS_LABELS, SUPPORT_DURATION_HOURS } from "@/lib/support";
+import { ROLE_LABELS, SUPPORT_ACTOR_LABEL, SUPPORT_END_REASON_LABELS } from "@/lib/labels";
 
 /**
  * Modo soporte: abrir y cerrar. Lo usan las acciones de plataforma
@@ -70,25 +70,47 @@ async function finish(
   }
 }
 
+/** "Como Ana López (Dueño) · Solo ver · motivo": lo que la bitácora dice del inicio. */
+export function supportStartDetail(target: SupportTarget, access: SupportAccess, reason: string) {
+  return `Como ${target.name} (${ROLE_LABELS[target.role]}) · ${SUPPORT_ACCESS_LABELS[access]} · ${reason}`;
+}
+
 export async function openSupportSession(
   session: SessionPayload,
   org: { id: string; slug: string },
+  target: SupportTarget,
+  access: SupportAccess,
   reason: string,
 ) {
   await closeDangling(session.sub);
 
   const expiresAt = new Date(Date.now() + SUPPORT_DURATION_HOURS * 60 * 60 * 1000);
   const row = await prisma.supportSession.create({
-    data: { organizationId: org.id, superadminId: session.sub, reason, expiresAt },
+    data: {
+      organizationId: org.id,
+      superadminId: session.sub,
+      targetUserId: target.id,
+      access,
+      reason,
+      expiresAt,
+    },
     select: { id: true },
   });
-  await logSupport(org.id, session.sub, `Inicio de sesión · ${SUPPORT_ACTOR_LABEL}`, row.id, reason);
+  await logSupport(
+    org.id,
+    session.sub,
+    `Inicio de sesión · ${SUPPORT_ACTOR_LABEL}`,
+    row.id,
+    supportStartDetail(target, access, reason),
+  );
 
   const support: SupportClaim = {
     id: row.id,
     orgId: org.id,
     orgSlug: org.slug,
     expiresAt: Math.floor(expiresAt.getTime() / 1000),
+    access,
+    target,
   };
   await createSession({ ...platformSession(session), support });
   return row.id;

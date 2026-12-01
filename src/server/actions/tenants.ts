@@ -146,7 +146,7 @@ export async function createTenant(
   if ("error" in result) return { error: result.error };
   const { tenant } = result;
 
-  await logAction(db, session.sub, "Alta de inquilino", "User", tenant.id, tenant.name);
+  await logAction(db, session.actorId, "Alta de inquilino", "User", tenant.id, tenant.name);
 
   // La invitación sale después de guardar: si el correo fallara, deliverAccess
   // cae a una contraseña temporal que no se podría mostrar tras redirigir, así
@@ -207,7 +207,7 @@ export async function setTenantActive(tenantId: string, active: boolean): Promis
   });
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     active ? "Reactivación de inquilino" : "Desactivación de inquilino",
     "User",
     tenant.id,
@@ -231,7 +231,7 @@ export async function resetTenantAccess(
   if (!tenant.email) return { error: "Agrega su correo antes de darle acceso al portal." };
 
   const delivery = await deliverAccess(tenant.id, "RESET");
-  await logAction(db, session.sub, "Restablecimiento de acceso", "User", tenant.id, tenant.name);
+  await logAction(db, session.actorId, "Restablecimiento de acceso", "User", tenant.id, tenant.name);
   revalidatePath(`/inquilinos/${tenant.id}`);
   return { ok: true, delivery };
 }
@@ -286,7 +286,7 @@ export async function updateTenant(
     },
   });
 
-  await logAction(db, session.sub, "Edición de inquilino", "User", tenantId, parsed.data.name);
+  await logAction(db, session.actorId, "Edición de inquilino", "User", tenantId, parsed.data.name);
 
   revalidatePath(`/inquilinos/${tenantId}`);
   revalidatePath("/inquilinos");

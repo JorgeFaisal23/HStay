@@ -27,6 +27,10 @@ export async function changePassword(
   formData: FormData,
 ): Promise<PasswordFormState> {
   const session = await requireUserAction(undefined, { allowPendingPasswordChange: true });
+  // En modo soporte `sub` es la persona suplantada: su contraseña es suya.
+  if (session.supportSessionId) {
+    return { error: "En modo soporte no se cambia la contraseña de nadie." };
+  }
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: session.sub },
     select: SESSION_USER_SELECT,

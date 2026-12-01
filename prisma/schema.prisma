@@ -144,7 +144,9 @@ model User {
   payoutsReceived  OwnerPayout[]  @relation("PayoutOwner")
   payoutsRecorded  OwnerPayout[]  @relation("PayoutRecordedBy")
   /// Sesiones de soporte que abrió (solo SUPERADMIN).
-  supportSessions  SupportSession[]
+  supportSessions  SupportSession[] @relation("SupportSuperadmin")
+  /// Sesiones de soporte en las que la plataforma actuó como esta persona.
+  supportedAs      SupportSession[] @relation("SupportTarget")
 
   @@index([organizationId, role])
 }
@@ -696,22 +698,33 @@ model BuildingAccess {
   @@index([buildingId])
 }
 
+/// Qué puede hacer el superadministrador mientras actúa como otra persona.
+enum SupportAccess {
+  READ // solo ver: ninguna acción que escriba
+  EDIT // ver y editar: todo lo que la persona puede hacer
+}
+
 enum SupportEndReason {
   MANUAL
   EXPIRED
   LOGOUT
 }
 
-/// Modo soporte: acceso temporal del staff de HStay (SUPERADMIN) al panel de
-/// una arrendadora, con rol de Administrativo, motivo obligatorio y límite de
-/// tiempo. La arrendadora ve estas sesiones en su panel (ver
+/// Modo soporte: acceso temporal del staff de HStay (SUPERADMIN) a una
+/// arrendadora como una persona concreta de ella (`targetUserId`), con el
+/// nivel elegido al entrar, motivo obligatorio y límite de tiempo. Las
+/// sesiones anteriores a la suplantación no tienen persona: actuaban como
+/// Administrativo. La arrendadora ve estas sesiones en su panel (ver
 /// src/server/superadmin/support.ts).
 model SupportSession {
   id             String            @id @default(cuid())
   organizationId String
   organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   superadminId   String
-  superadmin     User              @relation(fields: [superadminId], references: [id], onDelete: Restrict)
+  superadmin     User              @relation("SupportSuperadmin", fields: [superadminId], references: [id], onDelete: Restrict)
+  targetUserId   String?
+  targetUser     User?             @relation("SupportTarget", fields: [targetUserId], references: [id], onDelete: SetNull)
+  access         SupportAccess     @default(EDIT)
   reason         String
   startedAt      DateTime          @default(now())
   expiresAt      DateTime
@@ -720,4 +733,5 @@ model SupportSession {
 
   @@index([organizationId, startedAt])
   @@index([superadminId, endedAt])
+  @@index([targetUserId])
 }

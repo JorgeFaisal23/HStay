@@ -43,14 +43,14 @@ export async function approveExpense(expenseId: string, input: { amount?: number
   // Solo si sigue por aprobar: dos revisiones simultáneas no aprueban dos veces.
   const updated = await db.expense.updateMany({
     where: { id: expenseId, status: "PENDING" },
-    data: { status: "APPROVED", amount, reviewedById: session.sub, reviewedAt: new Date() },
+    data: { status: "APPROVED", amount, reviewedById: session.actorId, reviewedAt: new Date() },
   });
   if (updated.count === 0) return { error: "Este gasto ya se revisó." };
 
   const adjusted = toCents(amount) !== toCents(declared);
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     adjusted ? "Aprobación de gasto con monto ajustado" : "Aprobación de gasto",
     "Expense",
     expenseId,
@@ -74,11 +74,11 @@ export async function rejectExpense(expenseId: string, reason: string): Promise<
 
   const updated = await db.expense.updateMany({
     where: { id: expenseId, status: "PENDING" },
-    data: { status: "REJECTED", rejectionReason: parsed.data.reason, reviewedById: session.sub, reviewedAt: new Date() },
+    data: { status: "REJECTED", rejectionReason: parsed.data.reason, reviewedById: session.actorId, reviewedAt: new Date() },
   });
   if (updated.count === 0) return { error: "Este gasto ya se revisó." };
 
-  await logAction(db, session.sub, "Rechazo de gasto", "Expense", expenseId, `${expense.concept} · ${parsed.data.reason}`);
+  await logAction(db, session.actorId, "Rechazo de gasto", "Expense", expenseId, `${expense.concept} · ${parsed.data.reason}`);
   refreshExpenses(expense.unitId);
   return { ok: true };
 }

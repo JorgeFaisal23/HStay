@@ -84,6 +84,21 @@ describe("modo soporte", () => {
     }
   });
 
+  it("como cualquier rol, ve su vista pero no la cuenta de la persona", () => {
+    const cases = [
+      ["TENANT", "/portal", "/portal/cuenta"],
+      ["OPERATIONS", "/operacion", "/operacion/cuenta"],
+      ["PROPERTY_OWNER", "/propietario", "/propietario/cuenta"],
+      ["CAPTURE", "/captura", "/captura/cuenta"],
+      ["OWNER", "/configuracion/marca", "/cuenta"],
+    ] as const;
+    for (const [role, home, account] of cases) {
+      expect(canAccessPath(role, home, support), home).toBe(true);
+      expect(canAccessPath(role, account, support), account).toBe(false);
+      expect(canAccessPath(role, account), `${account} fuera de soporte`).toBe(true);
+    }
+  });
+
   it("fuera de soporte, el Administrativo sí ve su cuenta", () => {
     expect(canAccessPath("ADMIN", "/cuenta")).toBe(true);
   });

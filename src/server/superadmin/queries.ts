@@ -215,7 +215,30 @@ export async function getSupportHistory(orgId: string, take = 10) {
       expiresAt: true,
       endedAt: true,
       endReason: true,
+      access: true,
       superadmin: { select: { name: true } },
+      targetUser: { select: { name: true, role: true } },
     },
   });
 }
+
+/** Orden de los roles en el selector de "Entrar como": de más a menos acceso. */
+const TARGET_ROLE_ORDER: Role[] = ["OWNER", "ADMIN", "VIEWER", "CAPTURE", "OPERATIONS", "PROPERTY_OWNER", "TENANT"];
+
+/**
+ * Personas de una arrendadora como las que se puede entrar en modo soporte:
+ * activas y con acceso a la app (con correo). Agrupadas por rol.
+ */
+export async function listSupportTargets(orgId: string) {
+  const users = await prisma.user.findMany({
+    where: { organizationId: orgId, active: true, email: { not: null }, role: { not: "SUPERADMIN" } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, email: true, role: true },
+  });
+  return TARGET_ROLE_ORDER.map((role) => ({
+    role,
+    users: users.filter((user) => user.role === role).map(({ id, name, email }) => ({ id, name, email: email! })),
+  })).filter((group) => group.users.length > 0);
+}
+
+export type SupportTargetGroup = Awaited<ReturnType<typeof listSupportTargets>>[number];

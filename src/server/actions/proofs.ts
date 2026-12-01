@@ -98,7 +98,7 @@ export async function submitPaymentProof(input: {
       data: {
         organizationId: orgId,
         rentChargeId: data.chargeId,
-        submittedById: session.sub,
+        submittedById: session.actorId,
         amount: data.amount,
         method: data.method,
         reference: data.reference || null,
@@ -115,7 +115,7 @@ export async function submitPaymentProof(input: {
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Envío de comprobante",
     "PaymentProof",
     proofId,
@@ -183,7 +183,7 @@ export async function approvePaymentProof(
     // simultáneas no pueden registrar dos pagos.
     const claimed = await tx.paymentProof.updateMany({
       where: { id: proofId, status: "SUBMITTED" },
-      data: { status: "APPROVED", reviewedById: session.sub, reviewedAt: new Date() },
+      data: { status: "APPROVED", reviewedById: session.actorId, reviewedAt: new Date() },
     });
     if (claimed.count === 0) return { error: "Este comprobante ya se revisó." };
 
@@ -206,7 +206,7 @@ export async function approvePaymentProof(
         method: proof.method,
         reference: proof.reference,
         receiptUrl: proof.receiptUrl,
-        recordedById: session.sub,
+        recordedById: session.actorId,
       },
       select: { id: true },
     });
@@ -222,7 +222,7 @@ export async function approvePaymentProof(
   const adjusted = toCents(amount) !== toCents(declared);
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     adjusted ? "Aprobación de comprobante con monto ajustado" : "Aprobación de comprobante",
     "PaymentProof",
     proofId,
@@ -256,7 +256,7 @@ export async function rejectPaymentProof(proofId: string, reason: string): Promi
     where: { id: proofId, status: "SUBMITTED" },
     data: {
       status: "REJECTED",
-      reviewedById: session.sub,
+      reviewedById: session.actorId,
       reviewedAt: new Date(),
       rejectionReason: parsed.data.reason,
     },
@@ -265,7 +265,7 @@ export async function rejectPaymentProof(proofId: string, reason: string): Promi
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Rechazo de comprobante",
     "PaymentProof",
     proofId,

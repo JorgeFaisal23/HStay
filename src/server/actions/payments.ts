@@ -57,7 +57,7 @@ export async function generateMonthlyCharges(
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Generación de cargos de renta",
     "RentCharge",
     undefined,
@@ -133,7 +133,7 @@ export async function registerPayment(input: {
         method: data.method,
         reference: data.reference || null,
         receiptUrl: receipt || null,
-        recordedById: session.sub,
+        recordedById: session.actorId,
       },
     });
     await recalcCharge(tx, data.chargeId);
@@ -144,7 +144,7 @@ export async function registerPayment(input: {
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     toCents(data.amount) === toCents(remaining) ? "Registro de pago" : "Registro de pago parcial",
     "RentCharge",
     data.chargeId,
@@ -169,7 +169,7 @@ export async function deletePayment(paymentId: string): Promise<ActionResult> {
     await recalcCharge(tx, payment.rentChargeId);
   });
 
-  await logAction(db, session.sub, "Cancelación de pago", "RentCharge", payment.rentChargeId, toNumber(payment.amount).toFixed(2));
+  await logAction(db, session.actorId, "Cancelación de pago", "RentCharge", payment.rentChargeId, toNumber(payment.amount).toFixed(2));
   refreshPayments(payment.rentCharge.lease.tenantId);
   return { ok: true };
 }
@@ -190,7 +190,7 @@ export async function markChargeUnpaid(chargeId: string): Promise<ActionResult> 
     await recalcCharge(tx, chargeId);
   });
 
-  await logAction(db, session.sub, "Cancelación de pagos", "RentCharge", chargeId);
+  await logAction(db, session.actorId, "Cancelación de pagos", "RentCharge", chargeId);
   refreshPayments(charge.lease.tenantId);
   return { ok: true };
 }

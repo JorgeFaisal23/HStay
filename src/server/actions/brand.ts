@@ -81,7 +81,7 @@ export async function updateBrand(
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Actualización de marca",
     "Organization",
     orgId,

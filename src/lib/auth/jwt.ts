@@ -15,10 +15,29 @@ export type Role = (typeof ROLES)[number];
 /** Roles que pertenecen a una arrendadora (todos menos el de plataforma). */
 export type OrgRole = Exclude<Role, "SUPERADMIN">;
 
-/** Rol con el que el staff de HStay actúa dentro de una arrendadora en modo soporte. */
+function isOrgRole(value: unknown): value is OrgRole {
+  return isRole(value) && value !== "SUPERADMIN";
+}
+
+/**
+ * Rol con el que actuaba el modo soporte antes de la suplantación (sesiones
+ * sin persona). Se conserva para leer esos tokens mientras sigan vigentes.
+ */
 export const SUPPORT_ROLE = "ADMIN" satisfies OrgRole;
 
-/** Modo soporte abierto: a qué arrendadora entró el superadministrador y hasta cuándo. */
+/** Qué puede hacer el superadministrador mientras actúa como otra persona. */
+export const SUPPORT_ACCESS = ["READ", "EDIT"] as const;
+export type SupportAccess = (typeof SUPPORT_ACCESS)[number];
+
+/** La persona de la arrendadora como la que actúa el superadministrador. */
+export type SupportTarget = {
+  id: string;
+  name: string;
+  email: string;
+  role: OrgRole;
+};
+
+/** Modo soporte abierto: a qué arrendadora entró el superadministrador, como quién y hasta cuándo. */
 export type SupportClaim = {
   /** Fila de SupportSession. */
   id: string;
@@ -26,6 +45,10 @@ export type SupportClaim = {
   orgSlug: string;
   /** Vencimiento en segundos desde epoch. */
   expiresAt: number;
+  /** Nivel elegido al entrar. Sin él (tokens anteriores), EDIT. */
+  access?: SupportAccess;
+  /** Persona suplantada. Sin ella (tokens anteriores), Administrativo. */
+  target?: SupportTarget;
 };
 
 export type SessionPayload = {
@@ -44,12 +67,21 @@ export type SessionPayload = {
 
 /**
  * La sesión con la que se decide qué se ve y qué se puede hacer. Igual a la
- * real salvo en modo soporte vigente: ahí el superadministrador actúa como
- * Administrativo de la arrendadora (mismo `sub`, así queda como autor).
+ * real salvo en modo soporte vigente: ahí el superadministrador es la persona
+ * que eligió (`sub`, nombre, correo y rol suyos, para que filtros como "mis
+ * tareas" o "mis propiedades" den lo mismo que a ella), pero el autor de lo
+ * que se hace sigue siendo él (`actorId`).
  */
 export type EffectiveSession = SessionPayload & {
+  /**
+   * Quién hace las cosas de verdad: autor en la bitácora y en los campos
+   * "registrado por", "revisado por", etc. Igual a `sub` fuera de soporte.
+   */
+  actorId: string;
   /** Id de SupportSession cuando la sesión es de soporte. */
   supportSessionId?: string;
+  /** Nivel del modo soporte vigente. */
+  supportAccess?: SupportAccess;
 };
 
 export function supportExpired(claim: SupportClaim, now = new Date()) {
@@ -58,14 +90,25 @@ export function supportExpired(claim: SupportClaim, now = new Date()) {
 
 export function effectiveSession(session: SessionPayload, now = new Date()): EffectiveSession {
   const { support } = session;
-  if (!support || supportExpired(support, now)) return session;
+  if (!support || supportExpired(support, now)) return { ...session, actorId: session.sub };
+  const { target } = support;
   return {
     ...session,
-    role: SUPPORT_ROLE,
+    sub: target?.id ?? session.sub,
+    name: target?.name ?? session.name,
+    email: target?.email ?? session.email,
+    role: target?.role ?? SUPPORT_ROLE,
     orgId: support.orgId,
     orgSlug: support.orgSlug,
+    actorId: session.sub,
     supportSessionId: support.id,
+    supportAccess: support.access ?? "EDIT",
   };
+}
+
+/** ¿La sesión efectiva es de soporte en modo solo ver? */
+export function isReadOnlySupport(session: EffectiveSession) {
+  return Boolean(session.supportSessionId) && session.supportAccess === "READ";
 }
 
 function secretKey() {
@@ -104,7 +147,34 @@ function parseSupport(value: unknown): SupportClaim | null | undefined {
   ) {
     return null;
   }
-  return { id: claim.id, orgId: claim.orgId, orgSlug: claim.orgSlug, expiresAt: claim.expiresAt };
+  let access: SupportAccess | undefined;
+  if (claim.access !== undefined) {
+    if (!(SUPPORT_ACCESS as readonly unknown[]).includes(claim.access)) return null;
+    access = claim.access as SupportAccess;
+  }
+  let target: SupportTarget | undefined;
+  if (claim.target !== undefined) {
+    const t = claim.target as Record<string, unknown> | null;
+    if (
+      typeof t !== "object" ||
+      t === null ||
+      typeof t.id !== "string" ||
+      typeof t.name !== "string" ||
+      typeof t.email !== "string" ||
+      !isOrgRole(t.role)
+    ) {
+      return null;
+    }
+    target = { id: t.id, name: t.name, email: t.email, role: t.role };
+  }
+  return {
+    id: claim.id,
+    orgId: claim.orgId,
+    orgSlug: claim.orgSlug,
+    expiresAt: claim.expiresAt,
+    ...(access ? { access } : {}),
+    ...(target ? { target } : {}),
+  };
 }
 
 export async function verifySession(

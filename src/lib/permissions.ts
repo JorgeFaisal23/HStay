@@ -43,10 +43,18 @@ export function canManageOrganization(role: Role) {
 const ANY_ROLE_PATHS = ["/cambiar-contrasena"];
 
 /**
- * En modo soporte, además de lo que no ve un Administrativo: la cuenta
- * personal (sería la del superadministrador) y el cambio de contraseña.
+ * En modo soporte, además de lo que no ve el rol suplantado: la cuenta
+ * personal de cada vista (es de la persona, no del superadministrador) y el
+ * cambio de contraseña.
  */
-const SUPPORT_BLOCKED_PREFIXES = ["/cuenta", "/cambiar-contrasena"];
+const SUPPORT_BLOCKED_PREFIXES = [
+  "/cuenta",
+  "/cambiar-contrasena",
+  `${OPERATIONS_PREFIX}/cuenta`,
+  `${PROPERTY_OWNER_PREFIX}/cuenta`,
+  `${CAPTURE_PREFIX}/cuenta`,
+  "/portal/cuenta",
+];
 
 /** Decide si un rol puede abrir una ruta concreta. */
 export function canAccessPath(role: Role, pathname: string, { support = false } = {}) {

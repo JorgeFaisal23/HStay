@@ -16,7 +16,7 @@ vi.mock("@/lib/auth/session", async () => {
     requireOrgUserAction: async (roles?: string[]) => {
       if (roles && !roles.includes(actor.role)) throw new Error("No tienes permiso para realizar esta acción.");
       return {
-        session: { sub: actor.userId, role: actor.role, orgId: actor.orgId },
+        session: { sub: actor.userId, actorId: actor.userId, role: actor.role, orgId: actor.orgId },
         orgId: actor.orgId,
         db: createOrgDb(actor.orgId),
       };

@@ -40,7 +40,7 @@ export async function setServiceAmount(input: {
     await db.serviceCharge.deleteMany({
       where: { serviceAccountId: input.accountId, period: input.period },
     });
-    await logAction(db, session.sub, "Borrado de captura de servicio", "ServiceCharge", input.accountId, input.period);
+    await logAction(db, session.actorId, "Borrado de captura de servicio", "ServiceCharge", input.accountId, input.period);
     revalidatePath("/servicios");
     revalidatePath("/dashboard");
     revalidatePath("/hoy");
@@ -60,7 +60,7 @@ export async function setServiceAmount(input: {
     update: { amount },
   });
 
-  await logAction(db, session.sub, "Captura de servicio", "ServiceCharge", accountId, `${period}: ${amount}`);
+  await logAction(db, session.actorId, "Captura de servicio", "ServiceCharge", accountId, `${period}: ${amount}`);
 
   revalidatePath("/servicios");
   revalidatePath("/dashboard");
@@ -112,7 +112,7 @@ export async function copyPreviousMonth(period: string): Promise<
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Copia de montos del mes anterior",
     "ServiceCharge",
     undefined,

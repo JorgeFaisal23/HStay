@@ -3,6 +3,7 @@ import { BrandLogo } from "@/components/shared/brand-logo";
 import { PortalNav } from "@/components/layout/portal-nav";
 import { AppSignature } from "@/components/shared/app-signature";
 import { SessionMonitor } from "@/components/layout/session-monitor";
+import { SupportBanner } from "@/components/layout/support-banner";
 import { requireOrgUser } from "@/lib/auth/session";
 import { requireCurrentOrg } from "@/lib/org";
 import { ROLE_LABELS } from "@/lib/labels";
@@ -30,10 +31,11 @@ export default async function PropertyOwnerLayout({ children }: { children: Reac
             <span className="truncate font-semibold">{org.brandName}</span>
           </Link>
           <div className="ml-auto">
-            <PortalNav userName={session.name} links={LINKS} roleLabel={ROLE_LABELS.PROPERTY_OWNER} />
+            <PortalNav userName={session.name} support={Boolean(session.supportSessionId)} links={LINKS} roleLabel={ROLE_LABELS.PROPERTY_OWNER} />
           </div>
         </div>
       </header>
+      <SupportBanner session={session} orgName={org.name} />
       <main className="mx-auto w-full max-w-4xl flex-1 space-y-6 p-4 sm:p-6">{children}</main>
       <footer className="text-muted-foreground mx-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-2 px-4 py-6 text-xs">
         {org.contactEmail || org.contactPhone ? (

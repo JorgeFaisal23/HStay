@@ -158,7 +158,7 @@ export async function createBooking(
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Alta de reserva",
     "Booking",
     result.id,
@@ -242,7 +242,7 @@ export async function updateBooking(bookingId: string, formData: FormData): Prom
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Edición de reserva",
     "Booking",
     bookingId,
@@ -281,7 +281,7 @@ export async function cancelBooking(bookingId: string): Promise<ActionResult> {
       data: { status: "CANCELLED", cancelReason: "Se canceló la reserva" },
     });
   });
-  await logAction(db, session.sub, "Cancelación de reserva", "Booking", bookingId, booking.guestName);
+  await logAction(db, session.actorId, "Cancelación de reserva", "Booking", bookingId, booking.guestName);
 
   refreshBooking(booking.unitId);
   revalidatePath("/tareas");

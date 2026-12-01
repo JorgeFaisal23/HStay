@@ -6,6 +6,7 @@ import { requireOrgUser } from "@/lib/auth/session";
 import { requireCurrentOrg } from "@/lib/org";
 import { sweepOrgSafely } from "@/lib/db/sweep";
 import { SessionMonitor } from "@/components/layout/session-monitor";
+import { SupportBanner } from "@/components/layout/support-banner";
 
 /**
  * El portal usa un layout propio, sin el menú lateral del panel: el inquilino
@@ -35,10 +36,11 @@ export default async function PortalLayout({
             <span className="font-semibold">{org.brandName}</span>
           </Link>
           <div className="ml-auto">
-            <PortalNav userName={session.name} />
+            <PortalNav userName={session.name} support={Boolean(session.supportSessionId)} />
           </div>
         </div>
       </header>
+      <SupportBanner session={session} orgName={org.name} />
 
       <main className="mx-auto w-full max-w-4xl flex-1 space-y-6 p-4 sm:p-6">
         {children}
