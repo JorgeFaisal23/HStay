@@ -74,6 +74,18 @@
   --glass-shadow-strong: 0 24px 60px -16px oklch(0.3 0.12 285 / 32%);
   --glass-blur: 20px;
 
+  /* Fondos lisos (claro) y su superficie sólida. Ver DESIGN.md §3.0. */
+  --plain-white: oklch(1 0 0);
+  --plain-pearl: oklch(0.965 0.006 255);
+  --plain-sand: oklch(0.965 0.014 80);
+  --plain-lavender: oklch(0.96 0.022 290);
+  --plain-surface: oklch(1 0 0);
+  --plain-surface-strong: oklch(1 0 0);
+  --plain-border: oklch(0.21 0.035 280 / 9%);
+  --plain-shadow: 0 1px 2px oklch(0.21 0.035 280 / 5%),
+    0 4px 12px -6px oklch(0.21 0.035 280 / 10%);
+  --plain-shadow-strong: 0 16px 40px -12px oklch(0.21 0.035 280 / 22%);
+
   --background: var(--aurora-base);
   --foreground: oklch(0.21 0.035 280);
   --card: var(--glass);
@@ -127,6 +139,19 @@
   --glass-shadow: 0 1px 2px oklch(0 0 0 / 20%),
     0 14px 36px -14px oklch(0 0 0 / 50%);
   --glass-shadow-strong: 0 28px 70px -18px oklch(0 0 0 / 65%);
+
+  /* Fondos lisos (oscuro): el par oscuro de cada color, mismo tono. */
+  --plain-white: oklch(0.16 0.004 270);
+  --plain-pearl: oklch(0.17 0.018 255);
+  --plain-sand: oklch(0.17 0.012 65);
+  --plain-lavender: oklch(0.16 0.035 285);
+  /* Sólida y un paso más clara que el fondo elegido, para que tarjetas y
+     menús se lean sin transparencia. */
+  --plain-surface: color-mix(in oklch, var(--aurora-base) 93%, white);
+  --plain-surface-strong: color-mix(in oklch, var(--aurora-base) 88%, white);
+  --plain-border: oklch(1 0 0 / 10%);
+  --plain-shadow: 0 1px 2px oklch(0 0 0 / 30%);
+  --plain-shadow-strong: 0 24px 60px -16px oklch(0 0 0 / 60%);
 
   --foreground: oklch(0.97 0.01 290);
   --primary: oklch(0.922 0 0);
@@ -353,16 +378,88 @@
   animation: aurora-wave linear infinite;
 }
 
-/* Intensidad elegida por el usuario (data-aurora en <html>, ver
-   src/lib/aurora.ts). "normal" es el valor de los tokens tal cual. */
-[data-aurora="soft"] {
+/* Fondo elegido por el usuario (data-bg en <html>, ver src/lib/background.ts
+   y DESIGN.md §16). "normal" es el valor de los tokens tal cual; los demás
+   niveles de aurora solo multiplican la intensidad. */
+[data-bg="soft"] {
   --aurora-level: 0.5;
 }
-[data-aurora="vivid"] {
+[data-bg="vivid"] {
   --aurora-level: 1.5;
 }
-[data-aurora="off"] .aurora-wave {
+
+/* Color liso: sin olas ni velo, y el vidrio pasa a superficie sólida. Sin
+   aurora detrás, el desenfoque no aporta nada y el borde claro del vidrio
+   desaparece sobre blanco: lo reemplaza un filete neutro y una sombra corta. */
+:root:is([data-bg="white"], [data-bg="pearl"], [data-bg="sand"], [data-bg="lavender"]) {
+  --glass: var(--plain-surface);
+  --glass-strong: var(--plain-surface-strong);
+  --glass-border: var(--plain-border);
+  --glass-highlight: transparent;
+  --glass-shadow: var(--plain-shadow);
+  --glass-shadow-strong: var(--plain-shadow-strong);
+  --glass-blur: 0px;
+}
+:root[data-bg="white"] {
+  --aurora-base: var(--plain-white);
+}
+:root[data-bg="pearl"] {
+  --aurora-base: var(--plain-pearl);
+}
+:root[data-bg="sand"] {
+  --aurora-base: var(--plain-sand);
+}
+:root[data-bg="lavender"] {
+  --aurora-base: var(--plain-lavender);
+}
+:is([data-bg="white"], [data-bg="pearl"], [data-bg="sand"], [data-bg="lavender"])
+  :is(.aurora-wave, .aurora-veil) {
   display: none;
+}
+:is([data-bg="white"], [data-bg="pearl"], [data-bg="sand"], [data-bg="lavender"])
+  :is(.glass, .glass-strong) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* En blanco la tarjeta es del mismo color que la página: la separa un filete
+   un poco más marcado. */
+:root[data-bg="white"]:not(.dark) {
+  --plain-border: oklch(0.21 0.035 280 / 13%);
+}
+
+/* Muestras del selector de fondo (background-menu.tsx): el color real de cada
+   opción en el tema actual. La de aurora lleva la paleta del logo. */
+.bg-swatch {
+  box-shadow: inset 0 0 0 1px var(--border);
+  background-color: var(--aurora-base);
+}
+[data-bg-swatch="vivid"],
+[data-bg-swatch="normal"],
+[data-bg-swatch="soft"] {
+  background-image: linear-gradient(
+    135deg,
+    var(--aurora-1),
+    var(--aurora-4) 50%,
+    var(--aurora-3)
+  );
+}
+[data-bg-swatch="normal"] {
+  opacity: 0.8;
+}
+[data-bg-swatch="soft"] {
+  opacity: 0.55;
+}
+[data-bg-swatch="white"] {
+  background-color: var(--plain-white);
+}
+[data-bg-swatch="pearl"] {
+  background-color: var(--plain-pearl);
+}
+[data-bg-swatch="sand"] {
+  background-color: var(--plain-sand);
+}
+[data-bg-swatch="lavender"] {
+  background-color: var(--plain-lavender);
 }
 
 .dark .aurora-wave {
