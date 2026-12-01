@@ -17,3 +17,4 @@ Una decisión por archivo, media página: contexto, decisión, alternativas y co
 | [007](007-proceso-por-hilos.md) | Proceso de desarrollo por hilos, PR y CI | Aceptada |
 | [008](008-skill-impeccable.md) | Toda decisión de UX/UI usa la skill impeccable | Aceptada |
 | [009](009-zona-horaria-por-arrendadora.md) | "Hoy" en la zona horaria de cada arrendadora | Aceptada (en implementación) |
+| [010](010-suplantacion-en-modo-soporte.md) | Suplantación en modo soporte: persona y nivel elegidos al entrar | Aceptada |

@@ -99,7 +99,7 @@ export async function inviteStaff(_prev: AccessResult, formData: FormData): Prom
   });
   const delivery = await deliverAccess(user.id, "INVITE");
 
-  await logAction(db, session.sub, "Alta de usuario del equipo", "User", user.id, `${user.name} · ${user.role}`);
+  await logAction(db, session.actorId, "Alta de usuario del equipo", "User", user.id, `${user.name} · ${user.role}`);
   refresh();
   return { ok: true, delivery };
 }
@@ -117,7 +117,7 @@ export async function changeStaffRole(userId: string, role: StaffRole): Promise<
     await tx.user.update({ where: { id: member.id }, data: { role, currentSessionId: null } });
     if (role !== "CAPTURE") await tx.buildingAccess.deleteMany({ where: { userId: member.id } });
   });
-  await logAction(db, session.sub, "Cambio de rol", "User", member.id, `${member.name} · ${role}`);
+  await logAction(db, session.actorId, "Cambio de rol", "User", member.id, `${member.name} · ${role}`);
   refresh();
   return { ok: true };
 }
@@ -141,7 +141,7 @@ export async function setCaptureBuildings(userId: string, formData: FormData): P
   });
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Propiedades de Captura",
     "User",
     member.id,
@@ -173,7 +173,7 @@ export async function setStaffActive(userId: string, active: boolean): Promise<A
   });
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     active ? "Reactivación de usuario" : "Desactivación de usuario",
     "User",
     member.id,
@@ -192,7 +192,7 @@ export async function resetStaffAccess(userId: string): Promise<AccessResult> {
   if (!member.active) return { error: "Reactiva la cuenta antes de darle acceso." };
 
   const delivery = await deliverAccess(member.id, "RESET");
-  await logAction(db, session.sub, "Restablecimiento de acceso", "User", member.id, member.name);
+  await logAction(db, session.actorId, "Restablecimiento de acceso", "User", member.id, member.name);
   refresh();
   return { ok: true, delivery };
 }

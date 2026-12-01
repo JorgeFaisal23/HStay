@@ -87,12 +87,12 @@ export async function reportRepair(input: {
       title: parsed.data.title,
       description: parsed.data.description || null,
       reportPhotoUrl: parsed.data.photoUrl || null,
-      reportedById: session.sub,
+      reportedById: session.actorId,
       assigneeId: input.assigneeId || null,
     },
     select: { id: true },
   });
-  await logAction(db, session.sub, "Reporte de reparación", "Task", task.id, parsed.data.title);
+  await logAction(db, session.actorId, "Reporte de reparación", "Task", task.id, parsed.data.title);
   refreshTasks(input.unitId);
   return { ok: true };
 }
@@ -132,11 +132,13 @@ export async function reportRepairFromPortal(input: {
       title: parsed.data.title,
       description: parsed.data.description || null,
       reportPhotoUrl: parsed.data.photoUrl || null,
+      // El reporte es del inquilino (así aparece en "Mis reportes"); quién lo
+      // escribió de verdad, si fue soporte, lo dice la bitácora.
       reportedById: session.sub,
     },
     select: { id: true },
   });
-  await logAction(db, session.sub, "Reporte de reparación del inquilino", "Task", task.id, parsed.data.title);
+  await logAction(db, session.actorId, "Reporte de reparación del inquilino", "Task", task.id, parsed.data.title);
   refreshTasks(unitId);
   return { ok: true };
 }
@@ -180,11 +182,11 @@ export async function scheduleCleaning(bookingId: string, assigneeId: string | n
         title: `Limpieza tras la salida de ${booking.guestName}`,
         dueDate: booking.checkOut,
         assigneeId,
-        reportedById: session.sub,
+        reportedById: session.actorId,
       },
     });
   }
-  await logAction(db, session.sub, "Limpieza programada", "Booking", bookingId, booking.guestName);
+  await logAction(db, session.actorId, "Limpieza programada", "Booking", bookingId, booking.guestName);
   refreshTasks(booking.unitId);
   return { ok: true };
 }
@@ -202,7 +204,7 @@ export async function assignTask(taskId: string, assigneeId: string | null): Pro
   if (updated.count === 0) return { error: "La tarea ya no está abierta." };
 
   const task = await db.task.findUnique({ where: { id: taskId }, select: { unitId: true, title: true } });
-  await logAction(db, session.sub, assigneeId ? "Asignación de tarea" : "Tarea sin responsable", "Task", taskId, task?.title);
+  await logAction(db, session.actorId, assigneeId ? "Asignación de tarea" : "Tarea sin responsable", "Task", taskId, task?.title);
   refreshTasks(task?.unitId);
   return { ok: true };
 }
@@ -223,7 +225,7 @@ export async function cancelTask(taskId: string, reason: string): Promise<Action
   if (updated.count === 0) return { error: "La tarea ya no está abierta." };
 
   const task = await db.task.findUnique({ where: { id: taskId }, select: { unitId: true, title: true } });
-  await logAction(db, session.sub, "Cancelación de tarea", "Task", taskId, `${task?.title} · ${parsed.data.reason}`);
+  await logAction(db, session.actorId, "Cancelación de tarea", "Task", taskId, `${task?.title} · ${parsed.data.reason}`);
   refreshTasks(task?.unitId);
   return { ok: true };
 }
@@ -290,7 +292,7 @@ export async function completeTask(
         data: {
           status: "DONE",
           doneAt: new Date(),
-          doneById: session.sub,
+          doneById: session.actorId,
           donePhotoUrl: data.photoUrl || null,
           doneNotes: data.notes || null,
         },
@@ -307,7 +309,7 @@ export async function completeTask(
             amount: cost,
             spentOn: new Date(),
             receiptUrl: data.receiptUrl || null,
-            createdById: session.sub,
+            createdById: session.actorId,
           },
         });
       }
@@ -319,7 +321,7 @@ export async function completeTask(
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     task.kind === "CLEANING" ? "Limpieza hecha" : "Reparación cerrada",
     "Task",
     taskId,

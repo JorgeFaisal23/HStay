@@ -59,9 +59,7 @@ export default async function DashboardLayout({
           </span>
         </header>
 
-        {support ? (
-          <SupportBanner orgName={org.name} expiresAt={new Date(support.expiresAt * 1000)} />
-        ) : null}
+        <SupportBanner session={session} orgName={org.name} />
         <SupportNotice sessions={supportSessions} />
         {session.role === "VIEWER" ? <ReadOnlyNotice /> : null}
 

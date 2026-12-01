@@ -1,8 +1,8 @@
 import { LifeBuoy } from "lucide-react";
 import { Callout } from "@/components/shared/callout";
 import { LocalTime } from "@/components/shared/local-time";
-import { SUPPORT_ACTOR_LABEL } from "@/lib/labels";
-import { SUPPORT_NOTICE_DAYS } from "@/lib/support";
+import { ROLE_LABELS, SUPPORT_ACTOR_LABEL } from "@/lib/labels";
+import { SUPPORT_ACCESS_LABELS, SUPPORT_NOTICE_DAYS } from "@/lib/support";
 import type { RecentSupportSession } from "@/lib/queries/support";
 
 /**
@@ -37,7 +37,8 @@ export function SupportNotice({ sessions }: { sessions: RecentSupportSession[] }
             ) : (
               " · ahora"
             )}
-            . Motivo: {s.reason}
+            {s.target ? `, como ${s.target.name} (${ROLE_LABELS[s.target.role]})` : null},{" "}
+            {SUPPORT_ACCESS_LABELS[s.access].toLowerCase()}. Motivo: {s.reason}
           </li>
         ))}
       </ul>

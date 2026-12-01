@@ -23,7 +23,7 @@ Vocabulario, roles y reglas de negocio vigentes de HStay. Si una regla de aquí 
 | **Gasto** | Costo de una reparación, pendiente de aprobación | `Expense` |
 | **Entrega** | Dinero que la arrendadora entrega al propietario | `OwnerPayout` |
 | **Usuarios contratados** | Cupo de cuentas activas de una arrendadora (dueño, equipo, inquilinos y propietarios); lo fija la plataforma | `Organization.maxUsers` |
-| **Modo soporte** | Acceso temporal de la plataforma al panel de una arrendadora | `SupportSession` |
+| **Modo soporte** | Acceso temporal de la plataforma a una arrendadora como una persona de ella, en *Solo ver* o *Ver y editar* | `SupportSession` |
 | **Barrido** | Proceso perezoso que termina contratos vencidos y marca cargos vencidos | `src/lib/db/sweep.ts` |
 
 Ojo con los dos "dueños": `OWNER` es el arrendador; `PROPERTY_OWNER` es el propietario del inmueble.
@@ -43,7 +43,7 @@ Fuente de verdad: [`src/lib/permissions.ts`](../src/lib/permissions.ts) (rutas) 
 | `CAPTURE` | Captura | Solo `/captura` | `/captura` | Alta, corrección y cancelación de reservas de las propiedades asignadas (`BuildingAccess`) |
 | `TENANT` | Inquilino | Solo `/portal` | `/portal` | Su contrato, cargos, pagos, servicios; enviar comprobantes y reportar problemas |
 
-Accesos: `/a/{slug}/login` con la marca de la arrendadora; `/login` genérico para cualquiera; el navegador recuerda la última arrendadora (cookie `app_org`). En modo soporte el superadministrador actúa como `ADMIN` y no entra a `/cuenta` ni `/cambiar-contrasena`.
+Accesos: `/a/{slug}/login` con la marca de la arrendadora; `/login` genérico para cualquiera; el navegador recuerda la última arrendadora (cookie `app_org`). En modo soporte el superadministrador ve y navega como la persona que eligió (con su rol); no entra a la cuenta personal de ninguna vista ni a `/cambiar-contrasena`, y en *Solo ver* ninguna acción guarda cambios.
 
 ## Reglas vigentes
 

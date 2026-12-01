@@ -13,9 +13,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { requireSuperadmin } from "@/lib/auth/session";
-import { getOrganizationDetail, getSupportHistory } from "@/server/superadmin/queries";
+import { getOrganizationDetail, getSupportHistory, listSupportTargets } from "@/server/superadmin/queries";
+import { isPlatformOwner } from "@/server/superadmin/platform-owner";
 import { ROLE_LABELS, SUPPORT_END_REASON_LABELS } from "@/lib/labels";
-import { SUPPORT_DURATION_HOURS } from "@/lib/support";
+import { SUPPORT_ACCESS_LABELS, SUPPORT_DURATION_HOURS } from "@/lib/support";
 import { Callout } from "@/components/shared/callout";
 import { LocalTime } from "@/components/shared/local-time";
 import { SupportEntry } from "./support-entry";
@@ -39,9 +40,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function OrganizationPage({ params, searchParams }: PageProps) {
-  await requireSuperadmin();
+  const session = await requireSuperadmin();
   const [{ id }, { soporte }] = await Promise.all([params, searchParams]);
-  const [org, supportHistory] = await Promise.all([getOrganizationDetail(id), getSupportHistory(id)]);
+  const [org, supportHistory, supportTargets, owner] = await Promise.all([
+    getOrganizationDetail(id),
+    getSupportHistory(id),
+    listSupportTargets(id),
+    isPlatformOwner(session),
+  ]);
   if (!org) notFound();
   const now = new Date();
 
@@ -181,13 +187,19 @@ export default async function OrganizationPage({ params, searchParams }: PagePro
         <CardHeader>
           <CardTitle>Soporte</CardTitle>
           <CardDescription>
-            Entra a su panel como Administrativo para revisar o corregir su operación
-            (no su configuración ni su equipo). Dura hasta {SUPPORT_DURATION_HOURS} horas,
-            pide un motivo y su dueño lo ve en su panel.
+            Entra como cualquier persona de la arrendadora para ver lo que ella ve y,
+            si lo eliges, hacer lo que ella puede hacer. Dura hasta{" "}
+            {SUPPORT_DURATION_HOURS} horas, pide un motivo y su dueño lo ve en su panel.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <SupportEntry orgId={org.id} name={org.name} disabled={org.status !== "ACTIVE"} />
+          <SupportEntry
+            orgId={org.id}
+            name={org.name}
+            disabled={org.status !== "ACTIVE"}
+            groups={supportTargets}
+            canEdit={owner}
+          />
           {org.status !== "ACTIVE" ? (
             <p className="text-muted-foreground text-sm">
               Con el acceso suspendido no se puede dar soporte. Reactívalo primero.
@@ -208,6 +220,12 @@ export default async function OrganizationPage({ params, searchParams }: PagePro
                             : SUPPORT_END_REASON_LABELS.EXPIRED}
                       </StatusBadge>
                       <span className="text-sm font-medium">{entry.superadmin.name}</span>
+                      <span className="text-muted-foreground text-sm">
+                        {entry.targetUser
+                          ? `como ${entry.targetUser.name} (${ROLE_LABELS[entry.targetUser.role]})`
+                          : `como ${ROLE_LABELS.ADMIN}`}{" "}
+                        · {SUPPORT_ACCESS_LABELS[entry.access]}
+                      </span>
                       <span className="text-muted-foreground text-xs">
                         <LocalTime value={entry.startedAt} format="dateTime" />
                         {entry.endedAt ? (

@@ -77,7 +77,7 @@ export async function createOwner(_prev: AccessResult, formData: FormData): Prom
   });
   const delivery = await deliverAccess(user.id, "INVITE");
 
-  await logAction(db, session.sub, "Alta de propietario", "User", user.id, user.name);
+  await logAction(db, session.actorId, "Alta de propietario", "User", user.id, user.name);
   refreshOwners();
   return { ok: true, delivery };
 }
@@ -101,7 +101,7 @@ export async function setOwnerActive(userId: string, active: boolean): Promise<A
   });
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     active ? "Reactivación de propietario" : "Desactivación de propietario",
     "User",
     owner.id,
@@ -119,7 +119,7 @@ export async function resetOwnerAccess(userId: string): Promise<AccessResult> {
   if (!owner.active) return { error: "Reactiva la cuenta antes de darle acceso." };
 
   const delivery = await deliverAccess(owner.id, "RESET");
-  await logAction(db, session.sub, "Restablecimiento de acceso", "User", owner.id, owner.name);
+  await logAction(db, session.actorId, "Restablecimiento de acceso", "User", owner.id, owner.name);
   refreshOwners(owner.id);
   return { ok: true, delivery };
 }
@@ -154,7 +154,7 @@ export async function assignBuildingOwner(input: {
 
   if (ownerId === null) {
     await db.building.update({ where: { id: buildingId }, data: { ownerId: null, ownerSince: null } });
-    await logAction(db, session.sub, "Propiedad sin propietario", "Building", buildingId, building.name);
+    await logAction(db, session.actorId, "Propiedad sin propietario", "Building", buildingId, building.name);
     refreshOwners(building.ownerId, buildingId);
     return { ok: true };
   }
@@ -171,7 +171,7 @@ export async function assignBuildingOwner(input: {
   });
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Asignación de propietario",
     "Building",
     buildingId,
@@ -258,7 +258,7 @@ export async function recordOwnerPayout(input: {
         reference: data.reference || null,
         notes: data.notes || null,
         receiptUrl: receipt || null,
-        recordedById: session.sub,
+        recordedById: session.actorId,
       },
     });
     return { ok: true as const };
@@ -267,7 +267,7 @@ export async function recordOwnerPayout(input: {
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Entrega al propietario",
     "Building",
     building.id,
@@ -290,7 +290,7 @@ export async function deleteOwnerPayout(payoutId: string): Promise<ActionResult>
   await db.ownerPayout.delete({ where: { id: payout.id } });
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Cancelación de entrega al propietario",
     "Building",
     payout.buildingId,

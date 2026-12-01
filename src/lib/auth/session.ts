@@ -12,6 +12,7 @@ import {
   type Role,
   type SessionPayload,
   effectiveSession,
+  isReadOnlySupport,
   signSession,
   supportExpired,
   verifySession,
@@ -126,6 +127,9 @@ export const SUPPORT_END_PATH = "/soporte/terminar";
 const SUPPORT_ENDED_MESSAGE =
   "Tu sesión de soporte terminó. Vuelve a entrar desde el panel de plataforma.";
 
+const SUPPORT_READ_ONLY_MESSAGE =
+  "Entraste en modo Solo ver: no puedes hacer cambios. Termina el soporte y vuelve a entrar con Ver y editar.";
+
 const loadSupport = cache(async (id: string) =>
   prisma.supportSession.findUnique({
     where: { id },
@@ -134,7 +138,10 @@ const loadSupport = cache(async (id: string) =>
       organizationId: true,
       expiresAt: true,
       endedAt: true,
+      targetUserId: true,
+      access: true,
       organization: { select: { status: true } },
+      targetUser: { select: { active: true, organizationId: true, role: true } },
     },
   }),
 );
@@ -142,7 +149,10 @@ const loadSupport = cache(async (id: string) =>
 /**
  * ¿El modo soporte de la sesión ya no vale? Además del vencimiento del token,
  * la base manda: la fila debe seguir abierta, ser de este superadministrador y
- * de esa arrendadora, y la arrendadora debe estar activa.
+ * de esa arrendadora, y la arrendadora debe estar activa. Si suplanta a una
+ * persona, la fila debe nombrarla con el mismo nivel, y la persona debe seguir
+ * activa, en esa arrendadora y con el mismo rol (si se lo cambian, el
+ * superadministrador vuelve a entrar para ver lo nuevo).
  */
 export async function supportEnded(session: SessionPayload, now = new Date()): Promise<boolean> {
   const { support } = session;
@@ -155,7 +165,14 @@ export async function supportEnded(session: SessionPayload, now = new Date()): P
     row.expiresAt <= now ||
     row.superadminId !== session.sub ||
     row.organizationId !== support.orgId ||
-    row.organization.status !== "ACTIVE"
+    row.organization.status !== "ACTIVE" ||
+    row.targetUserId !== (support.target?.id ?? null) ||
+    row.access !== (support.access ?? "EDIT") ||
+    (support.target !== undefined &&
+      (!row.targetUser ||
+        !row.targetUser.active ||
+        row.targetUser.organizationId !== support.orgId ||
+        row.targetUser.role !== support.target.role))
   );
 }
 
@@ -267,6 +284,8 @@ export async function requireUserAction(
   if (roles && !roles.includes(effective.role)) {
     throw new Error("No tienes permiso para realizar esta acción.");
   }
+  // Toda Server Action escribe algo: en Solo ver ninguna pasa.
+  if (isReadOnlySupport(effective)) throw new Error(SUPPORT_READ_ONLY_MESSAGE);
   return effective;
 }
 

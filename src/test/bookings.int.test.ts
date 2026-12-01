@@ -10,7 +10,7 @@ vi.mock("@/lib/auth/session", async () => {
   const { createOrgDb } = await import("@/lib/db/scoped");
   return {
     requireOrgUserAction: async () => ({
-      session: { sub: actor.userId, role: "OWNER", orgId: actor.orgId },
+      session: { sub: actor.userId, actorId: actor.userId, role: "OWNER", orgId: actor.orgId },
       orgId: actor.orgId,
       db: createOrgDb(actor.orgId),
     }),

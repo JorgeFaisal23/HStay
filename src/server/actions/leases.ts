@@ -99,7 +99,7 @@ export async function createLease(_prev: ActionResult, formData: FormData): Prom
   if ("error" in result) return { error: result.error };
   const { lease } = result;
 
-  await logAction(db, session.sub, "Alta de contrato", "Lease", lease.id, tenant.name);
+  await logAction(db, session.actorId, "Alta de contrato", "Lease", lease.id, tenant.name);
   refresh(tenantId, unitId);
   redirect(`/inquilinos/${tenantId}`);
 }
@@ -158,7 +158,7 @@ export async function updateLease(leaseId: string, formData: FormData): Promise<
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Corrección de contrato",
     "Lease",
     lease.id,
@@ -229,7 +229,7 @@ export async function endLease(leaseId: string, formData: FormData): Promise<Act
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     endsNow ? "Terminación de contrato" : "Fin anticipado programado",
     "Lease",
     lease.id,
@@ -298,7 +298,7 @@ export async function renewLease(leaseId: string, formData: FormData): Promise<A
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Renovación de contrato",
     "Lease",
     lease.id,
@@ -342,7 +342,7 @@ export async function cancelLease(leaseId: string, formData: FormData): Promise<
     await releaseUnit(tx, lease.unitId);
   });
 
-  await logAction(db, session.sub, "Cancelación de contrato", "Lease", lease.id, `${lease.tenant.name}${reason ? ` · ${reason}` : ""}`);
+  await logAction(db, session.actorId, "Cancelación de contrato", "Lease", lease.id, `${lease.tenant.name}${reason ? ` · ${reason}` : ""}`);
   refresh(lease.tenantId, lease.unitId);
   return { ok: true };
 }

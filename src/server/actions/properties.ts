@@ -65,7 +65,7 @@ export async function createBuilding(
   const building = await db.building.create({
     data: { ...parsed.data, organizationId: orgId },
   });
-  await logAction(db, session.sub, "Alta de propiedad", "Building", building.id, building.name);
+  await logAction(db, session.actorId, "Alta de propiedad", "Building", building.id, building.name);
 
   revalidatePath("/edificios");
   revalidatePath("/dashboard");
@@ -109,7 +109,7 @@ export async function updateBuilding(
   });
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Edición de propiedad",
     "Building",
     buildingId,
@@ -172,7 +172,7 @@ export async function deleteBuilding(buildingId: string): Promise<ActionResult> 
   if (blocker) return { error: blocker };
 
   await db.building.delete({ where: { id: buildingId } });
-  await logAction(db, session.sub, "Baja de propiedad", "Building", buildingId, building.name);
+  await logAction(db, session.actorId, "Baja de propiedad", "Building", buildingId, building.name);
 
   revalidatePath("/edificios");
   revalidatePath("/dashboard");
@@ -259,7 +259,7 @@ export async function createUnit(
   const unit = await db.unit.create({
     data: { ...parsed.data, organizationId: orgId },
   });
-  await logAction(db, session.sub, "Alta de unidad", "Unit", unit.id, unit.code);
+  await logAction(db, session.actorId, "Alta de unidad", "Unit", unit.id, unit.code);
 
   revalidatePath("/edificios");
   revalidatePath(`/edificios/${parsed.data.buildingId}`);
@@ -304,7 +304,7 @@ export async function updateUnit(
   }
 
   await db.unit.update({ where: { id: unitId }, data: parsed.data });
-  await logAction(db, session.sub, "Edición de unidad", "Unit", unitId, parsed.data.code);
+  await logAction(db, session.actorId, "Edición de unidad", "Unit", unitId, parsed.data.code);
 
   revalidatePath(`/unidades/${unitId}`);
   revalidatePath(`/edificios/${parsed.data.buildingId}`);
@@ -325,7 +325,7 @@ export async function deleteUnit(unitId: string): Promise<ActionResult> {
   if (blocker) return { error: blocker };
 
   await db.unit.delete({ where: { id: unitId } });
-  await logAction(db, session.sub, "Baja de unidad", "Unit", unitId, unit.code);
+  await logAction(db, session.actorId, "Baja de unidad", "Unit", unitId, unit.code);
 
   revalidatePath("/edificios");
   revalidatePath(`/edificios/${unit.buildingId}`);
@@ -386,7 +386,7 @@ export async function updateServiceAccount(
     select: { unitId: true, buildingId: true, type: true },
   });
 
-  await logAction(db, session.sub, "Edición de servicio", "ServiceAccount", accountId, account.type);
+  await logAction(db, session.actorId, "Edición de servicio", "ServiceAccount", accountId, account.type);
 
   if (account.unitId) revalidatePath(`/unidades/${account.unitId}`);
   if (account.buildingId) revalidatePath(`/edificios/${account.buildingId}`);
@@ -445,7 +445,7 @@ export async function createUnitServiceAccount(
     },
   });
 
-  await logAction(db, session.sub, "Alta de servicio", "ServiceAccount", parsed.data.unitId, parsed.data.type);
+  await logAction(db, session.actorId, "Alta de servicio", "ServiceAccount", parsed.data.unitId, parsed.data.type);
 
   revalidatePath(`/unidades/${parsed.data.unitId}`);
   revalidatePath("/servicios");
@@ -506,7 +506,7 @@ export async function createBuildingServiceAccount(
     },
   });
 
-  await logAction(db, session.sub, "Alta de servicio de propiedad", "ServiceAccount", account.id, parsed.data.type);
+  await logAction(db, session.actorId, "Alta de servicio de propiedad", "ServiceAccount", account.id, parsed.data.type);
 
   revalidatePath(`/edificios/${parsed.data.buildingId}`);
   revalidatePath("/servicios");

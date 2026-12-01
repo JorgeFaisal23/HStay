@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { LifeBuoy, LogOut } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +16,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { logout } from "@/app/login/actions";
+import { endSupportSession } from "@/server/superadmin/support";
 import { BackgroundMenuGroup } from "@/components/layout/background-menu";
 
 export type NavLink = { href: string; label: string };
@@ -36,12 +37,15 @@ export function PortalNav({
   userName,
   links = TENANT_LINKS,
   roleLabel = "Inquilino",
+  support = false,
 }: {
   userName: string;
   links?: NavLink[];
   roleLabel?: string;
+  /** Modo soporte: sin "Mi cuenta" (es de la persona) y la salida termina el soporte. */
+  support?: boolean;
 }) {
-  const LINKS = links;
+  const LINKS = support ? links.filter((link) => !link.href.endsWith("/cuenta")) : links;
   const pathname = usePathname();
 
   return (
@@ -92,14 +96,25 @@ export function PortalNav({
           </div>
           <BackgroundMenuGroup />
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onClick={() => {
-              void logout();
-            }}
-          >
-            <LogOut className="size-4" aria-hidden />
-            Cerrar sesión
-          </DropdownMenuItem>
+          {support ? (
+            <DropdownMenuItem
+              onClick={() => {
+                void endSupportSession();
+              }}
+            >
+              <LifeBuoy className="size-4" aria-hidden />
+              Terminar soporte
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              onClick={() => {
+                void logout();
+              }}
+            >
+              <LogOut className="size-4" aria-hidden />
+              Cerrar sesión
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

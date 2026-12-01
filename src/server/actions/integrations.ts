@@ -35,7 +35,7 @@ export async function syncAirbnbConnection(
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Sincronización de Airbnb (simulada)",
     "AirbnbConnection",
     connectionId,
@@ -60,7 +60,7 @@ export async function syncAllConnections(): Promise<
 
   await logAction(
     db,
-    session.sub,
+    session.actorId,
     "Sincronización general de Airbnb (simulada)",
     "AirbnbConnection",
     undefined,
