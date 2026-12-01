@@ -9,8 +9,9 @@
 #            (CLI de Prisma, pg, bcryptjs) en su propia carpeta, sin el resto
 #            de node_modules.
 #   runner   la imagen final: server.js de Next + /migrator. Al arrancar
-#            aplica las migraciones pendientes y, con DEMO_MODE=true, siembra
-#            la demo si la base está vacía (docker-entrypoint.sh).
+#            aplica las migraciones pendientes y, con DEMO_MODE=true y
+#            DEMO_AUTO_SEED=true, siembra la demo si la base está vacía
+#            (docker-entrypoint.sh).
 
 ARG NODE_VERSION=24
 ARG PRISMA_VERSION=7.10.1
@@ -45,7 +46,7 @@ ENV NEXT_PUBLIC_APP_NAME=$NEXT_PUBLIC_APP_NAME \
 RUN npx prisma generate && npm run build
 
 # Seed de la demo en un solo archivo (con el cliente de Prisma, pg y bcryptjs
-# dentro), para sembrarla al arrancar con DEMO_MODE=true sin llevar
+# dentro), para sembrarla al arrancar en Render sin llevar
 # node_modules a la imagen. esbuild ya viene instalado (dependencia de tsx).
 RUN node_modules/.bin/esbuild prisma/seed.ts --bundle --platform=node \
       --format=esm --target=node22 --log-level=warning \
