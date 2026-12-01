@@ -17,7 +17,7 @@ Al final hay una [lista de revisión](#15-lista-de-revisión) para PRs y agentes
 2. **Una acción sólida por pantalla.** Solo la acción principal usa el botón `default` (relleno de marca). El resto va en `outline`, `ghost` o `link`.
 3. **El dinero es el contenido.** Los montos son el dato más importante de la aplicación y se ven como tal: cifras grandes, alineadas y fáciles de comparar.
 4. **El estado no es la marca.** Verde, ámbar, rojo y azul significan lo mismo en toda la app y no dependen del color que elija el arrendador.
-5. **Vidrio sobre aurora.** La personalidad la pone el ambiente: un fondo de aurora en olas, en los colores del logo de HStay, que se mueve despacio. El contenido vive encima, en superficies de vidrio legibles y tranquilas. El único movimiento continuo es el fondo; lo demás solo se mueve para responder al usuario.
+5. **Vidrio sobre aurora.** La personalidad la pone el ambiente: un fondo de aurora en olas, en los colores del logo de HStay, que se mueve despacio. El contenido vive encima, en superficies de vidrio legibles y tranquilas. El único movimiento continuo es el fondo; lo demás solo se mueve para responder al usuario. La aurora es el predeterminado, pero cada persona puede cambiarla por un color liso (§16); entonces el vidrio pasa a superficie sólida.
 
 ---
 
@@ -53,7 +53,12 @@ Todos los colores son tokens definidos en [`src/app/globals.css`](src/app/global
 | `--glass-shadow` / `--glass-shadow-strong` | Sombra suave de nivel 1 y de nivel 2 |
 | `--glass-blur` | Desenfoque del vidrio |
 
-- **Los `--aurora-*` solo se usan en [`AuroraBackground`](src/components/shared/aurora-background.tsx)** (y sus equivalentes en hex, en la identidad del producto). Nunca en texto, botones, gráficas ni estados.
+| `--plain-white`, `--plain-pearl`, `--plain-sand`, `--plain-lavender` | Fondos lisos que puede elegir cada persona (§16): Blanco, Perla, Arena y Lavanda en claro; Carbón, Pizarra, Nogal e Índigo en oscuro. Con uno elegido, `--aurora-base` apunta a él |
+| `--plain-surface` / `--plain-surface-strong` | Superficie sólida que reemplaza a `--glass` / `--glass-strong` con fondo liso (blanco en claro; un paso más clara que el fondo en oscuro) |
+| `--plain-border`, `--plain-shadow`, `--plain-shadow-strong` | Filete neutro y sombras cortas de esas superficies. Reemplazan al borde claro y al brillo del vidrio, que no se ven sobre blanco |
+
+- **Los `--aurora-*` solo se usan en [`AuroraBackground`](src/components/shared/aurora-background.tsx)** y en la muestra del selector de fondo (`.bg-swatch` de `globals.css`), además de sus equivalentes en hex en la identidad del producto. Nunca en texto, botones, gráficas ni estados.
+- **Los `--plain-*` solo se usan en `globals.css`**, en las reglas de `[data-bg=…]`. Las pantallas siguen usando `glass`, `card` y `popover`: el cambio a sólido es transparente para ellas.
 - **El vidrio se aplica con las utilidades `glass` y `glass-strong`** de `globals.css`, que ya traen fondo, desenfoque, borde, brillo y sombra. No se arma vidrio con `backdrop-blur` y `bg-white/…` sueltos.
 
 ### 3.1 Neutros (la base)
@@ -320,7 +325,7 @@ Antes de crear algo, revisa esta tabla. Los primitivos de `src/components/ui/` s
 
 ## 13. Modo oscuro
 
-- **Oscuro es el tema predeterminado** ([`theme-provider.tsx`](src/components/theme-provider.tsx)): es donde la aurora y el vidrio lucen más. El claro sigue disponible: aurora pastel sobre lavanda y vidrio blanco.
+- **Oscuro es el tema predeterminado** ([`theme-provider.tsx`](src/components/theme-provider.tsx)): es donde la aurora y el vidrio lucen más. El claro sigue disponible: aurora pastel sobre lavanda y vidrio blanco. Tema y fondo (§16) son independientes: claro con fondo Blanco da una página blanca con tarjetas blancas de filete neutro.
 - **Cómo se activa:** con la clase `.dark` (`next-themes`); el usuario lo cambia en su menú.
 - **Tokens:** todos tienen su par oscuro en `globals.css`. Los de marca los calcula `brandStyleSheet()`, que aclara el primario un 18 %.
 - **Lo que no se hace:** no se escriben variantes `dark:` en las pantallas. Si un token no se ve bien en oscuro, se corrige el token.
@@ -354,8 +359,8 @@ Antes de dar por terminado un cambio de interfaz, revisa:
 - [ ] Las transiciones usan `transition-colors` y duran como máximo 200 ms.
 - [ ] Ningún layout ni pantalla pinta fondo de página; el vidrio sale de `Card`, de los primitivos o de las utilidades `glass` / `glass-strong`, sin `backdrop-blur` sueltos.
 - [ ] No hay vidrio dentro de vidrio ni sombras sueltas.
-- [ ] Los tokens `aurora-*` no aparecen fuera de `globals.css` y `aurora-background.tsx`.
-- [ ] Se probó en oscuro y claro (sobre la zona más brillante de la aurora), a 375 px de ancho, con "reducir movimiento" y con al menos dos colores de marca (uno rojo, para confirmar que no se confunde con "Vencido").
+- [ ] Los tokens `aurora-*` no aparecen fuera de `globals.css` y `aurora-background.tsx`, y los `plain-*` no salen de `globals.css`.
+- [ ] Se probó en oscuro y claro (sobre la zona más brillante de la aurora y con fondo Blanco), a 375 px de ancho, con "reducir movimiento" y con al menos dos colores de marca (uno rojo, para confirmar que no se confunde con "Vencido").
 
 ```sh
 # Comprobaciones rápidas (no deberían devolver nada)
@@ -386,12 +391,15 @@ El fondo de toda la app es [`AuroraBackground`](src/components/shared/aurora-bac
 - En celular (`max-sm`) se oculta la cuarta ola y se reduce el desenfoque.
 - Con `prefers-reduced-motion` la aurora queda quieta.
 
-**Intensidad elegida por el usuario:**
+**Fondo elegido por el usuario:**
 
-- Cada persona elige en su menú (panel, portal, Operación y Propietario) entre **Apagada**, **Tenue**, **Normal** y **Viva**. Lo hace [`AuroraMenuGroup`](src/components/layout/aurora-menu.tsx); los niveles y la clave de guardado están en [`src/lib/aurora.ts`](src/lib/aurora.ts).
-- Se guarda en el navegador (como el tema), no en la cuenta. Un script en el layout raíz pone `data-aurora` en `<html>` antes del primer pintado, así no parpadea.
-- En `globals.css`, el nivel multiplica la intensidad (`--aurora-level`: Tenue 0.5, Normal 1, Viva 1.5) y "Apagada" oculta las olas: queda solo el fondo base y el vidrio.
+- Cada persona elige su fondo en el submenú **Fondo** de su menú (panel, portal, Operación y Propietario), que muestra una muestra de color y el nombre del fondo actual. Lo hace [`BackgroundMenuGroup`](src/components/layout/background-menu.tsx); las opciones, la clave de guardado y la migración de la versión anterior están en [`src/lib/background.ts`](src/lib/background.ts).
+- Dos grupos: **Aurora** (Viva, Normal y Tenue) y **Color liso** (Blanco, Perla, Arena y Lavanda). Cada liso tiene su par oscuro del mismo tono, y el nombre sigue al tema (Carbón, Pizarra, Nogal e Índigo) para que "Blanco" nunca describa un fondo oscuro.
+- El predeterminado es la aurora Normal. Quien tenía la aurora "Apagada" en la versión anterior pasa a Blanco.
+- Se guarda en el navegador (como el tema), no en la cuenta. Un script en el layout raíz pone `data-bg` en `<html>` antes del primer pintado, así no parpadea.
+- En `globals.css`, los niveles de aurora multiplican la intensidad (`--aurora-level`: Tenue 0.5, Normal 1, Viva 1.5). Un color liso oculta olas y velo, pone `--aurora-base` en ese color y cambia el vidrio por superficie sólida (`--plain-surface`, `--plain-border`, `--plain-shadow`) sin desenfoque: sin aurora detrás, el desenfoque no aporta y cuesta rendimiento.
 - Los tokens describen el nivel **Normal**. Para cambiar cuánto separa un nivel de otro se toca `--aurora-level`, no los colores.
+- **Contraste con fondo liso:** el texto va sobre superficie sólida, así que se mide contra `--plain-surface` (blanco en claro), no contra la aurora.
 
 **Para ajustar:**
 
@@ -399,6 +407,7 @@ El fondo de toda la app es [`AuroraBackground`](src/components/shared/aurora-bac
 |---|---|
 | Cambiar colores | `--aurora-1…5` en `globals.css` (claro y oscuro) |
 | Más o menos intensidad (para todos) | `--aurora-opacity` y `--aurora-veil` |
-| Cuánto cambian Tenue y Viva | `--aurora-level` en `[data-aurora=…]` |
+| Cuánto cambian Tenue y Viva | `--aurora-level` en `[data-bg=…]` |
+| Cambiar o agregar un color liso | `--plain-*` en `globals.css` (claro y oscuro), sus reglas `[data-bg=…]` y la lista `BACKGROUNDS` de `background.ts` |
 | Más o menos velocidad | Las duraciones de `.aurora-wave-n` en `globals.css` |
 | Más o menos transparencia del vidrio | `--glass` y `--glass-strong` (revisando el contraste, §14) |

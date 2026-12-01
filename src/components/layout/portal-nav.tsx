@@ -16,7 +16,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { logout } from "@/app/login/actions";
-import { AuroraMenuGroup } from "@/components/layout/aurora-menu";
+import { BackgroundMenuGroup } from "@/components/layout/background-menu";
 
 export type NavLink = { href: string; label: string };
 
@@ -90,7 +90,7 @@ export function PortalNav({
             ))}
             <DropdownMenuSeparator />
           </div>
-          <AuroraMenuGroup />
+          <BackgroundMenuGroup />
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onClick={() => {
