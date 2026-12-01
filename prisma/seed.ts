@@ -701,6 +701,14 @@ async function seedCasaNorte(orgId: string, passwordHash: string) {
 
 // ------------------------------------------------------------------ orquestación
 
+/**
+ * `--if-empty`: siembra solo si la base está vacía y, si tiene datos, sale sin
+ * error y sin tocar nada (ni con SEED_ALLOW_WIPE). Es el modo con el que la
+ * imagen siembra la demo al arrancar (DEMO_MODE=true y DEMO_AUTO_SEED=true,
+ * docker-entrypoint.sh).
+ */
+const IF_EMPTY = process.argv.includes("--if-empty");
+
 async function main() {
   // Candado: una base con datos solo se borra con SEED_ALLOW_WIPE=<nombre>
   // (src/lib/seed-guard.ts).
@@ -708,6 +716,10 @@ async function main() {
     prisma.organization.count(),
     prisma.user.count(),
   ]);
+  if (IF_EMPTY && organizations + users > 0) {
+    console.log("La base ya tiene datos: no se siembra la demo.");
+    return;
+  }
   const refusal = seedWipeError({
     databaseName: databaseNameFrom(CONNECTION_STRING),
     hasData: organizations + users > 0,

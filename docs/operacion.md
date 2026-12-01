@@ -29,6 +29,7 @@ Plantillas: [`.env.example`](../.env.example) (desarrollo) y [`.env.production.e
 | `SUPPORT_EMAIL` | A quién escribir desde `/premium` |
 | `COOKIE_SECURE` | Vacío: lo decide `X-Forwarded-Proto`; `true` lo fuerza; `false` lo apaga |
 | `DEMO_MODE` | `true` muestra las cuentas de prueba en el acceso. Nunca en producción |
+| `DEMO_AUTO_SEED` | Solo la demo de Render (`render.yaml`): con `true` y `DEMO_MODE=true`, la imagen siembra la demo al arrancar si la base está vacía. Nunca en el VPS |
 | `RUN_MIGRATIONS` | `false` desactiva las migraciones al arrancar el contenedor |
 | `SHADOW_DATABASE_URL`, `TEST_DATABASE_URL` | Solo desarrollo: base auxiliar de `migrate dev` y base de integración |
 | `SEED_SUPERADMIN_EMAIL` | Solo desarrollo: superadministrador que crea el seed |
@@ -118,17 +119,21 @@ Se despliega desde `develop` con [`render.yaml`](../render.yaml): la misma image
 
 1. En Render: **New > Blueprint**, el repositorio y la rama `develop`. Crea la base `apprentas-demo-db` y el servicio `apprentas-demo`.
 2. Llena `NEXT_PUBLIC_APP_URL` y `APP_URL` con la URL del servicio. Si aún no se conoce, despliega y vuelve a desplegar después de definirlas.
-3. El primer arranque aplica las migraciones. Para cargar los datos de demostración, copia la **External Database URL** y corre el seed desde tu equipo. **El seed borra todo lo que haya en esa base**: revisa que la URL sea la de la demo. Sobre una base vacía corre directo; si ya tiene datos se niega, salvo que `SEED_ALLOW_WIPE` traiga exactamente el nombre de esa base (en la demo, `apprentas`).
+3. El primer arranque aplica las migraciones y, como el blueprint define `DEMO_MODE=true` y `DEMO_AUTO_SEED=true`, **siembra la demo sola si la base está vacía** (`seed-demo.mjs --if-empty`, en `docker-entrypoint.sh`). En los logs del despliegue aparece la lista de cuentas; con la base con datos dice "La base ya tiene datos: no se siembra la demo" y no toca nada. El blueprint también define `PLATFORM_OWNER_EMAILS=super@demo.mx`, para que el superadministrador de la demo vea **Equipo** (no definas `SEED_SUPERADMIN_EMAIL` en Render, o no coincidirán).
+
+   Si un arranque se corta a media siembra (reinicio, falta de memoria), la base queda con datos a medias y los siguientes arranques ya no siembran. Se recupera corriendo el seed a mano con `SEED_ALLOW_WIPE`, como abajo.
+
+   Para **volver a dejar la demo como nueva** (borrar lo que se haya capturado), corre el seed desde tu equipo con la **External Database URL**. **Borra todo lo que haya en esa base**: revisa que la URL sea la de la demo.
 
    ```powershell
-   $env:DIRECT_URL = "<External Database URL>?sslmode=require"; $env:SEED_ALLOW_WIPE = "apprentas"; npm run db:seed; Remove-Item Env:DIRECT_URL, Env:SEED_ALLOW_WIPE
+   $env:DIRECT_URL = "<External Database URL>?sslmode=require"; $env:SEED_ALLOW_WIPE = "apprentas"; $env:SEED_SUPERADMIN_EMAIL = "super@demo.mx"; npm run db:seed; Remove-Item Env:DIRECT_URL, Env:SEED_ALLOW_WIPE, Env:SEED_SUPERADMIN_EMAIL
    ```
 
    El host de la External URL termina en `.ohio-postgres.render.com`; la Internal (`@dpg-…-a/apprentas`) solo funciona dentro de Render. Al terminar, el seed imprime la lista de cuentas; si no la ves, no cargó nada.
 
 Limitaciones del plan gratuito:
 
-- **La base caduca a los 30 días:** bórrala, crea otra desde el blueprint (**Manual Sync**) y repite el seed.
+- **La base caduca a los 30 días:** bórrala y crea otra desde el blueprint (**Manual Sync**). Al arrancar con la base nueva, la demo se siembra sola.
 - **El servicio se duerme** tras unos 15 minutos sin visitas; la primera petición tarda cerca de un minuto.
 - **Sin correo:** Render no permite SMTP en servicios gratuitos; las altas dan contraseña temporal.
 

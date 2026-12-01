@@ -111,6 +111,7 @@ Variables de entorno principales (lista completa en [`docs/operacion.md`](docs/o
 | `NEXT_PUBLIC_APP_NAME` | Nombre del producto (por defecto `HStay`). También `NEXT_PUBLIC_APP_TAGLINE`, `NEXT_PUBLIC_APP_COLOR` y `NEXT_PUBLIC_APP_URL`. Se incrustan al compilar |
 | `COOKIE_SECURE` | Cookie de sesión `secure`. Vacío: la decide `X-Forwarded-Proto` del proxy; `true` la fuerza; `false` la apaga |
 | `DEMO_MODE` | `true` muestra las cuentas de prueba en el acceso. Nunca en producción |
+| `DEMO_AUTO_SEED` | Solo la demo de Render: siembra la demo al arrancar si la base está vacía (ver [`docs/operacion.md`](docs/operacion.md#demo-en-render)) |
 | `SHADOW_DATABASE_URL` | Solo desarrollo: base auxiliar de `migrate dev` |
 | `TEST_DATABASE_URL` | Solo desarrollo: base de las pruebas de integración |
 

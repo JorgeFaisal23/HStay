@@ -3,6 +3,10 @@
 #
 #   start               (por defecto) aplica las migraciones pendientes y
 #                       arranca la app. RUN_MIGRATIONS=false salta el paso.
+#                       Con DEMO_MODE=true y DEMO_AUTO_SEED=true (las dos; solo
+#                       las pone render.yaml), antes de arrancar siembra la
+#                       demo si la base está vacía (nunca borra una con datos).
+#   seed-demo           siembra la demo solo si la base está vacía.
 #   migrate             solo aplica las migraciones pendientes.
 #   baseline            marca una base creada antes de existir las migraciones
 #                       (con `prisma db push`) como al día con 0_init. Una sola
@@ -28,7 +32,19 @@ case "$command" in
       echo "Aplicando migraciones pendientes…"
       prisma migrate deploy
     fi
+    # La demo (Render) pierde su base cada 30 días: con la base vacía se
+    # vuelve a sembrar sola. Si falla, la app arranca igual y queda el aviso.
+    # Pide dos variables a propósito: un DEMO_MODE=true copiado por error a
+    # una instalación nueva no basta para crear super@demo.mx con demo1234.
+    if [ "${DEMO_MODE:-false}" = "true" ] && [ "${DEMO_AUTO_SEED:-false}" = "true" ]; then
+      echo "DEMO_MODE: sembrando la demo si la base está vacía…"
+      (cd /migrator && node seed-demo.mjs --if-empty) \
+        || echo "Aviso: no se pudo sembrar la demo; revisa el error de arriba."
+    fi
     exec node /app/server.js
+    ;;
+  seed-demo)
+    cd /migrator && exec node seed-demo.mjs --if-empty
     ;;
   migrate)
     prisma migrate deploy
