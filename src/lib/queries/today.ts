@@ -3,6 +3,7 @@ import type { Currency } from "@/lib/currency";
 import { periodKey, periodLabel, toNumber } from "@/lib/format";
 import { chargeDueDate, chargeableLeasesWhere, remainingOf, startOfToday } from "@/lib/payments";
 import { buildTodayItems, LEASE_WARNING_DAYS, LOOKAHEAD_DAYS } from "@/lib/today";
+import { orgNow } from "@/lib/db/org-clock";
 
 /**
  * Datos de "Hoy" y de la guía de primeros pasos. Todo pasa por el cliente con
@@ -26,7 +27,9 @@ function addDays(date: Date, days: number) {
   return next;
 }
 
-export async function getTodayData(db: OrgDb, now = new Date()) {
+/** `now` solo en pruebas; por defecto, la hora de la arrendadora. */
+export async function getTodayData(db: OrgDb, now?: Date) {
+  now ??= await orgNow(db);
   const today = startOfToday(now);
   const windowEnd = addDays(today, LOOKAHEAD_DAYS);
   const period = periodKey(now);

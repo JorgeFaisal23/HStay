@@ -30,17 +30,19 @@ export function Timeline({
   year,
   month,
   totalDays,
+  today,
   linkable = false,
 }: {
   rows: TimelineRow[];
   year: number;
   month: number;
   totalDays: number;
+  /** Hoy en la zona de la arrendadora. */
+  today: Date;
   /** Quien puede editar abre la reserva o el inquilino al hacer clic en la barra. */
   linkable?: boolean;
 }) {
   const days = Array.from({ length: totalDays }, (_, i) => i + 1);
-  const today = new Date();
   const isCurrentMonth =
     today.getFullYear() === year && today.getMonth() === month;
   const todayDay = isCurrentMonth ? today.getDate() : null;

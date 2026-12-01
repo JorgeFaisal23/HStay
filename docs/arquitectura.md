@@ -85,9 +85,10 @@ Cada candado tiene una prueba de integración que falla sin él. Una escritura c
 
 ## Fechas y zona horaria
 
-- "Hoy" sale de `startOfToday()` en `src/lib/payments.ts`, que usa la hora local del proceso. La imagen Docker no define `TZ`, así que en producción "hoy" es el día UTC: en México, de 18:00 a 24:00 el sistema ya vive en el día siguiente.
-- Lo usan el barrido, "Hoy", pagos, comprobantes, entregas, contratos y tareas.
-- Decisión aprobada: paliativo `TZ=America/Mexico_City` en el contenedor y después zona por arrendadora (`Organization.timeZone`) con pruebas de borde ([decisión 009](decisiones/009-zona-horaria-por-arrendadora.md)). Actualiza esta sección cuando se integre.
+- Cada arrendadora tiene su zona en `Organization.timeZone` (IANA, predeterminada `America/Mexico_City`). "Hoy" y el periodo actual salen de `orgNow(db)` (`src/lib/db/org-clock.ts`), que devuelve la hora de pared de esa zona como campos locales de un `Date` (`zonedNow` en `src/lib/clock.ts`). Se le pasa a `startOfToday(now)`, `periodKey(now)`, `buildTodayItems(…, now)`, etc. El barrido lo calcula igual con la zona de la arrendadora.
+- Ese `Date` no es un instante real: nunca se guarda. Las marcas de tiempo (`createdAt`, `paidAt`, `endedAt`…) siguen siendo `new Date()`.
+- El proceso sigue en UTC a propósito: las fechas de calendario se guardan a mediodía o medianoche local del servidor (`parseDateInput`), y cambiar `TZ` haría que las guardadas a medianoche se mostraran un día antes. Por eso no se aplicó el paliativo `TZ=America/Mexico_City` ([decisión 009](decisiones/009-zona-horaria-por-arrendadora.md)).
+- En código de servidor no uses `startOfToday()` ni `periodKey(new Date())` sin `now`: pide `await orgNow(db)`.
 - Las horas que ve el usuario se pintan en la zona del navegador con `LocalTime`.
 
 ## Procesos periódicos

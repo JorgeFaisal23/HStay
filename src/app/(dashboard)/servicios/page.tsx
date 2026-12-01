@@ -24,6 +24,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { requireOrgUser } from "@/lib/auth/session";
+import { orgNow } from "@/lib/db/org-clock";
 import { canEdit } from "@/lib/permissions";
 import { getServicesBoard } from "@/lib/queries/services";
 import { moneyCompact, moneyTotals, periodKey, periodLabel, recentPeriods } from "@/lib/format";
@@ -41,8 +42,9 @@ export default async function ServicesPage({
   const { session, db } = await requireOrgUser(["OWNER", "ADMIN"]);
   const { mes } = await searchParams;
 
-  const periods = recentPeriods(12);
-  const period = mes && periods.includes(mes) ? mes : periodKey(new Date());
+  const now = await orgNow(db);
+  const periods = recentPeriods(12, now);
+  const period = mes && periods.includes(mes) ? mes : periodKey(now);
 
   const board = await getServicesBoard(db, period);
   const editable = canEdit(session.role);

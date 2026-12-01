@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { startOfToday } from "@/lib/payments";
+import { zonedNow } from "@/lib/clock";
 
 /**
  * Barrido de vencimientos de una arrendadora:
@@ -27,7 +28,10 @@ export async function sweepOrg(orgId: string, now = new Date()) {
   });
   if (claimed.count === 0) return { skipped: true as const };
 
-  const today = startOfToday(now);
+  // `now` es un instante real (sirve para el turno y para `endedAt`); "hoy" es
+  // el día del calendario de la arrendadora, no el del servidor.
+  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { timeZone: true } });
+  const today = startOfToday(zonedNow(org?.timeZone, now));
 
   const expired = await prisma.lease.findMany({
     where: { organizationId: orgId, status: "ACTIVE", endDate: { lt: today } },

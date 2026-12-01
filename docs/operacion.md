@@ -115,10 +115,10 @@ Se despliega desde `develop` con [`render.yaml`](../render.yaml): la misma image
 
 1. En Render: **New > Blueprint**, el repositorio y la rama `develop`. Crea la base `apprentas-demo-db` y el servicio `apprentas-demo`.
 2. Llena `NEXT_PUBLIC_APP_URL` y `APP_URL` con la URL del servicio. Si aún no se conoce, despliega y vuelve a desplegar después de definirlas.
-3. El primer arranque aplica las migraciones. Para cargar los datos de demostración, copia la **External Database URL** y corre el seed desde tu equipo. **El seed borra todo lo que haya en esa base**: revisa que la URL sea la de la demo. (Hay un hilo agregando una protección explícita al seed; cuando se integre, actualiza este paso con la variable que exija.)
+3. El primer arranque aplica las migraciones. Para cargar los datos de demostración, copia la **External Database URL** y corre el seed desde tu equipo. **El seed borra todo lo que haya en esa base**: revisa que la URL sea la de la demo. Sobre una base vacía corre directo; si ya tiene datos se niega, salvo que `SEED_ALLOW_WIPE` traiga exactamente el nombre de esa base (en la demo, `apprentas`).
 
    ```powershell
-   $env:DIRECT_URL = "<External Database URL>?sslmode=require"; npm run db:seed; Remove-Item Env:DIRECT_URL
+   $env:DIRECT_URL = "<External Database URL>?sslmode=require"; $env:SEED_ALLOW_WIPE = "apprentas"; npm run db:seed; Remove-Item Env:DIRECT_URL, Env:SEED_ALLOW_WIPE
    ```
 
    El host de la External URL termina en `.ohio-postgres.render.com`; la Internal (`@dpg-…-a/apprentas`) solo funciona dentro de Render. Al terminar, el seed imprime la lista de cuentas; si no la ves, no cargó nada.

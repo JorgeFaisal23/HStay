@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { requireOrgUser } from "@/lib/auth/session";
+import { orgNow } from "@/lib/db/org-clock";
 import { requireCurrentOrg } from "@/lib/org";
 import { chartPalette } from "@/lib/brand";
 import { getReportsData } from "@/lib/queries/reports";
@@ -43,9 +44,10 @@ export default async function ReportsPage({
 }) {
   const { db } = await requireOrgUser(["OWNER", "ADMIN"]);
   const { moneda } = await searchParams;
-  const [data, org] = await Promise.all([
+  const [data, org, now] = await Promise.all([
     getReportsData(db, 6, isCurrency(moneda) ? moneda : undefined),
     requireCurrentOrg(),
+    orgNow(db),
   ]);
   const currency = data.currency;
   // Colores concretos derivados de la marca: Recharts no resuelve var() en los
@@ -66,7 +68,7 @@ export default async function ReportsPage({
         action={
           <ExportMenu
             enabled={org.plan === "PREMIUM"}
-            months={recentPeriods(2).map((period) => ({
+            months={recentPeriods(2, now).map((period) => ({
               period,
               label: periodLabel(period).toLowerCase(),
             }))}

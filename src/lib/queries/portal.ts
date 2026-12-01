@@ -1,5 +1,6 @@
 import type { OrgDb } from "@/lib/db/scoped";
 import { toNumber, daysBetween } from "@/lib/format";
+import { orgNow } from "@/lib/db/org-clock";
 
 /**
  * Datos del portal del inquilino.
@@ -8,7 +9,7 @@ import { toNumber, daysBetween } from "@/lib/format";
  * información de otras unidades ni de otros inquilinos.
  */
 export async function getPortalData(db: OrgDb, userId: string) {
-  const now = new Date();
+  const now = await orgNow(db);
 
   const [lease, booking, organization, rentCharges] = await Promise.all([
     db.lease.findFirst({

@@ -1,6 +1,7 @@
 import type { OrgDb } from "@/lib/db/scoped";
 import { toNumber } from "@/lib/format";
 import { startOfToday } from "@/lib/payments";
+import { orgNow } from "@/lib/db/org-clock";
 
 /**
  * Consultas de tareas de operación y gastos. Ninguna trae las fotos: se piden
@@ -131,7 +132,7 @@ export async function getMyTasks(db: OrgDb, userId: string) {
   const cleaningUnits = open.filter((t) => t.kind === "CLEANING" && t.dueDate).map((t) => t.unitId);
   const arrivals = cleaningUnits.length
     ? await db.booking.findMany({
-        where: { unitId: { in: cleaningUnits }, status: "CONFIRMED", checkIn: { gte: startOfToday() } },
+        where: { unitId: { in: cleaningUnits }, status: "CONFIRMED", checkIn: { gte: startOfToday(await orgNow(db)) } },
         select: { unitId: true, checkIn: true },
       })
     : [];

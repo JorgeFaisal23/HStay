@@ -9,12 +9,14 @@ import { requireOrgUser } from "@/lib/auth/session";
 import { getMyTasks } from "@/lib/queries/tasks";
 import { daysBetween, deadlineLabel, dueLabel, shortDate } from "@/lib/format";
 import { startOfToday } from "@/lib/payments";
+import { zonedNow } from "@/lib/clock";
+import { orgTimeZone } from "@/lib/db/org-clock";
 import { TASK_KIND_LABELS } from "@/lib/labels";
 
 export const metadata: Metadata = { title: "Mis tareas" };
 
-function daysFromToday(date: Date) {
-  return daysBetween(startOfToday(), new Date(date.getFullYear(), date.getMonth(), date.getDate()));
+function daysFromToday(date: Date, today: Date) {
+  return daysBetween(today, new Date(date.getFullYear(), date.getMonth(), date.getDate()));
 }
 
 function capitalize(text: string) {
@@ -27,6 +29,8 @@ function capitalize(text: string) {
  */
 export default async function MyTasksPage() {
   const { session, db } = await requireOrgUser(["OPERATIONS"]);
+  const timeZone = await orgTimeZone(db);
+  const today = startOfToday(zonedNow(timeZone));
   const { open, done } = await getMyTasks(db, session.sub);
   const firstName = session.name.split(" ")[0];
 
@@ -53,7 +57,7 @@ export default async function MyTasksPage() {
         <ul className="space-y-4">
           {open.map((task) => {
             const place = `${task.unit.building.name} · Unidad ${task.unit.code}`;
-            const days = task.dueDate ? daysFromToday(task.dueDate) : null;
+            const days = task.dueDate ? daysFromToday(task.dueDate, today) : null;
             const late = days !== null && days < 0;
             return (
               <li key={task.id}>

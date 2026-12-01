@@ -13,6 +13,7 @@ import { EditBookingDialog, NewBookingDialog } from "@/components/bookings/new-b
 import { CancelBookingButton } from "@/components/bookings/cancel-booking-button";
 import { Timeline, TimelineLegend } from "@/app/(dashboard)/calendario/timeline";
 import { requireOrgUser } from "@/lib/auth/session";
+import { orgNow } from "@/lib/db/org-clock";
 import { captureBuildingIds } from "@/lib/capture";
 import { getBookings } from "@/lib/queries/bookings";
 import { getCalendarData } from "@/lib/queries/calendar";
@@ -53,7 +54,9 @@ export default async function CapturePage({
     );
   }
 
-  const period = params.mes && PERIOD.test(params.mes) ? params.mes : periodKey(new Date());
+  const now = await orgNow(db);
+  const currentPeriod = periodKey(now);
+  const period = params.mes && PERIOD.test(params.mes) ? params.mes : currentPeriod;
   const buildingId = params.edificio && allowed.includes(params.edificio) ? params.edificio : undefined;
   const q = params.q?.trim().slice(0, 100) || undefined;
 
@@ -103,8 +106,8 @@ export default async function CapturePage({
               <ButtonLink href={link({ mes: shiftPeriod(period, 1) })} variant="outline" size="icon" aria-label="Mes siguiente">
                 <ChevronRight className="size-4" aria-hidden />
               </ButtonLink>
-              {period !== periodKey(new Date()) ? (
-                <ButtonLink href={link({ mes: periodKey(new Date()) })} variant="ghost">
+              {period !== currentPeriod ? (
+                <ButtonLink href={link({ mes: currentPeriod })} variant="ghost">
                   Hoy
                 </ButtonLink>
               ) : null}
@@ -135,6 +138,7 @@ export default async function CapturePage({
             year={calendar.year}
             month={calendar.month}
             totalDays={calendar.totalDays}
+            today={now}
             linkable
           />
         </CardContent>

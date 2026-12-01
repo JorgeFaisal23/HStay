@@ -184,7 +184,7 @@ describe("asignar propietario", () => {
 describe("estado de cuenta", () => {
   it("cobrado − reparaciones aprobadas − servicios incluidos; sin reservas canceladas ni servicios aparte", async () => {
     const db = createOrgDb(a.organizationId);
-    const statement = await statementForBuilding(db, { id: a.building.id, ownerId: ownerA.id, ownerSince: new Date(2026, 7, 1) });
+    const statement = await statementForBuilding(db, { id: a.building.id, ownerId: ownerA.id, ownerSince: new Date(2026, 7, 1) }, new Date());
     expect(statement.totals).toEqual({ income: 7400, expenses: 1250, net: EXPECTED_PENDING, payouts: 0 });
     expect(statement.pending).toBe(EXPECTED_PENDING);
     const august = statement.months.find((m) => m.period === "2026-08")!;
@@ -195,7 +195,7 @@ describe("estado de cuenta", () => {
 
   it("el inicio de cuentas deja fuera lo anterior", async () => {
     const db = createOrgDb(a.organizationId);
-    const statement = await statementForBuilding(db, { id: a.building.id, ownerId: ownerA.id, ownerSince: new Date(2026, 8, 1) });
+    const statement = await statementForBuilding(db, { id: a.building.id, ownerId: ownerA.id, ownerSince: new Date(2026, 8, 1) }, new Date());
     expect(statement.pending).toBe(EXPECTED_PENDING - 5000);
   });
 

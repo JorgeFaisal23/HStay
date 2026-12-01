@@ -1,6 +1,6 @@
 # 009 · "Hoy" en la zona horaria de cada arrendadora
 
-**Estado:** Aceptada por Jorge el 2026-11-30 (D3). En implementación en otro hilo; actualizar este archivo y `docs/arquitectura.md` al integrarse.
+**Estado:** Aceptada por Jorge el 2026-11-30 (D3). Implementada en la PR #20 (punto 2); el punto 1 se descartó, ver "Implementación".
 
 ## Contexto
 
@@ -19,3 +19,9 @@
 
 - Toca `startOfToday` y sus usos (barrido, "Hoy", pagos, comprobantes, entregas, contratos, tareas) y el esquema: va en serie con otras migraciones.
 - Es prerrequisito de generar cargos automáticamente (#4).
+
+## Implementación (PR #20)
+
+- El paliativo `TZ=America/Mexico_City` **no se aplicó**: las fechas de calendario se guardan a mediodía o a medianoche local del proceso, y con otra `TZ` las de medianoche (por ejemplo, la fecha de una entrega al propietario) se verían un día antes. Se fue directo al punto 2.
+- `Organization.timeZone` (migración `organization_time_zone`, aditiva). Sin pantalla para elegirla todavía: se ajusta en la base hasta que exista (con la skill `impeccable`).
+- `zonedNow` / `orgNow` / `orgTimeZone`; pruebas de borde en `src/lib/clock.test.ts`. Detalle en [`docs/arquitectura.md`](../arquitectura.md#fechas-y-zona-horaria).

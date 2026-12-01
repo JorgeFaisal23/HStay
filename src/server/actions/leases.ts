@@ -7,6 +7,7 @@ import { requireOrgUserAction } from "@/lib/auth/session";
 import type { OrgDb } from "@/lib/db/scoped";
 import { periodKey } from "@/lib/format";
 import { startOfToday } from "@/lib/payments";
+import { orgNow } from "@/lib/db/org-clock";
 import { logAction } from "@/server/actions/audit";
 import type { ActionResult } from "@/lib/action-result";
 import {
@@ -204,7 +205,8 @@ export async function endLease(leaseId: string, formData: FormData): Promise<Act
     return { error: "Para extender el contrato usa Renovar." };
   }
 
-  const endsNow = endDate < startOfToday() || parsed.data.endDate === toInput(new Date());
+  const now = await orgNow(db);
+  const endsNow = endDate < startOfToday(now) || parsed.data.endDate === toInput(now);
 
   await db.$transaction(async (tx) => {
     await tx.lease.update({

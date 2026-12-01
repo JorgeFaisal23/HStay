@@ -20,6 +20,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { requireOrgUser } from "@/lib/auth/session";
+import { orgNow } from "@/lib/db/org-clock";
 import { getTodayData } from "@/lib/queries/today";
 import { getBookableUnits } from "@/lib/queries/properties";
 import { deadlineLabel, longDate, relativeDay, shortDate } from "@/lib/format";
@@ -61,7 +62,7 @@ export default async function TodayPage() {
     <>
       <PageHeader
         title="Hoy"
-        description={`${capitalize(longDate(new Date()))} · ${summary}`}
+        description={`${capitalize(longDate(await orgNow(db)))} · ${summary}`}
         action={
           bookableUnits.length > 0 ? <NewBookingDialog units={bookableUnits} variant="default" /> : null
         }

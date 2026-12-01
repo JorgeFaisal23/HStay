@@ -2,6 +2,7 @@ import "./env";
 import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { databaseNameFrom, seedWipeError } from "../src/lib/seed-guard";
 import type {
   ServiceType,
   UnitStatus,
@@ -16,9 +17,8 @@ import type {
  * capturar y unidades en cada estado posible.
  */
 
-const adapter = new PrismaPg({
-  connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL,
-});
+const CONNECTION_STRING = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
+const adapter = new PrismaPg({ connectionString: CONNECTION_STRING });
 const prisma = new PrismaClient({ adapter });
 
 const PASSWORD = "demo1234";
@@ -702,7 +702,29 @@ async function seedCasaNorte(orgId: string, passwordHash: string) {
 // ------------------------------------------------------------------ orquestación
 
 async function main() {
+  // Candado: una base con datos solo se borra con SEED_ALLOW_WIPE=<nombre>
+  // (src/lib/seed-guard.ts).
+  const [organizations, users] = await Promise.all([
+    prisma.organization.count(),
+    prisma.user.count(),
+  ]);
+  const refusal = seedWipeError({
+    databaseName: databaseNameFrom(CONNECTION_STRING),
+    hasData: organizations + users > 0,
+    confirm: process.env.SEED_ALLOW_WIPE,
+  });
+  if (refusal) {
+    console.error(refusal);
+    process.exitCode = 1;
+    return;
+  }
+
   console.log("Limpiando datos anteriores…");
+  // Primero lo que apunta con onDelete: Restrict a propiedades, usuarios o
+  // arrendadoras (entregas al propietario, sesiones de soporte).
+  await prisma.ownerPayout.deleteMany();
+  await prisma.supportSession.deleteMany();
+  await prisma.buildingAccess.deleteMany();
   await prisma.auditLog.deleteMany();
   await prisma.expense.deleteMany();
   await prisma.task.deleteMany();
@@ -716,6 +738,8 @@ async function main() {
   await prisma.serviceAccount.deleteMany();
   await prisma.unit.deleteMany();
   await prisma.building.deleteMany();
+  await prisma.authToken.deleteMany();
+  await prisma.loginThrottle.deleteMany();
   await prisma.user.deleteMany();
   await prisma.organization.deleteMany();
 

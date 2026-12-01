@@ -77,7 +77,7 @@ No hay registro público: el superadministrador crea cada arrendadora con su due
 ```bash
 npm install
 npm run db:deploy   # aplica las migraciones de prisma/migrations
-npm run db:seed     # carga los datos de demostración
+npm run db:seed     # carga los datos de demostración (en una base con datos pide SEED_ALLOW_WIPE=<nombre de la base>)
 npm run dev         # http://localhost:3000
 ```
 

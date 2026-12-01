@@ -20,6 +20,7 @@ import { getBookableUnits } from "@/lib/queries/properties";
 import { canEdit } from "@/lib/permissions";
 import { NewBookingDialog } from "@/components/bookings/new-booking-dialog";
 import { periodKey } from "@/lib/format";
+import { orgNow } from "@/lib/db/org-clock";
 import { cn } from "@/lib/utils";
 import { TONE_CLASSES } from "@/lib/labels";
 import { CalendarToolbar } from "./calendar-toolbar";
@@ -39,7 +40,8 @@ export default async function CalendarPage({
   const { mes, edificio, q } = await searchParams;
   const search = q?.trim().slice(0, 100) || undefined;
 
-  const period = mes && PERIOD_PATTERN.test(mes) ? mes : periodKey(new Date());
+  const now = await orgNow(db);
+  const period = mes && PERIOD_PATTERN.test(mes) ? mes : periodKey(now);
   const editable = canEdit(session.role);
   const [data, bookableUnits] = await Promise.all([
     getCalendarData(db, period, edificio || undefined, search),
@@ -126,6 +128,7 @@ export default async function CalendarPage({
                   year={data.year}
                   month={data.month}
                   totalDays={data.totalDays}
+                  today={now}
                   linkable={editable}
                 />
               )}
@@ -148,6 +151,7 @@ export default async function CalendarPage({
                 month={data.month}
                 totalDays={data.totalDays}
                 events={data.events}
+                today={now}
                 linkable={editable}
               />
             </CardContent>
@@ -163,6 +167,7 @@ function MonthGrid({
   month,
   totalDays,
   events,
+  today,
   linkable,
 }: {
   year: number;
@@ -176,6 +181,8 @@ function MonthGrid({
     unitCode: string;
     href: string;
   }[];
+  /** Hoy en la zona de la arrendadora. */
+  today: Date;
   linkable: boolean;
 }) {
   // La semana empieza en lunes: getDay() devuelve 0 para domingo.
@@ -191,7 +198,6 @@ function MonthGrid({
     byDay.set(day, [...(byDay.get(day) ?? []), event]);
   }
 
-  const today = new Date();
   const todayDay =
     today.getFullYear() === year && today.getMonth() === month
       ? today.getDate()
