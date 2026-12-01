@@ -1,0 +1,120 @@
+# Arquitectura
+
+HStay es un monolito Next.js (App Router) con PostgreSQL vía Prisma 7, multi-arrendador, con 8 roles. La arquitectura es adecuada para el producto y no se planea reestructurarla; los cambios de fondo previstos están al final, con su issue.
+
+> Mantiene este documento el hilo que cambie una de estas reglas, en la misma PR. Las versiones exactas de dependencias están en `package.json`; aquí solo las que condicionan cómo se escribe el código.
+
+## Pila
+
+| Pieza | Uso |
+|---|---|
+| Next.js 16 (App Router, React Server Components, Server Actions) | Páginas y escrituras. Lee `node_modules/next/dist/docs/` antes de tocar código: esta versión cambia APIs y convenciones |
+| Prisma 7 con `@prisma/adapter-pg` | Acceso a datos. URLs en `prisma7.config.ts`, no en el esquema |
+| PostgreSQL | Base única; candados de transacción para concurrencia |
+| Zod | Validación de toda entrada de Server Actions |
+| `jose` | Sesión con JWT propio ([decisión 001](decisiones/001-sesion-propia-jwt.md)) |
+| Tailwind 4 + shadcn (Base UI) | Interfaz, según [`DESIGN.md`](../DESIGN.md) |
+| Vitest | Pruebas unitarias (sin base) e integración (contra PostgreSQL real) |
+
+## Capas
+
+```
+src/app/            páginas por grupo de rutas y rol (ver docs/dominio.md)
+src/lib/queries/    lecturas, una por módulo
+src/server/actions/ escrituras (Server Actions), validan con Zod
+src/server/         núcleo de servidor compartido: auth, pagos, superadministrador, cupo
+src/lib/*.ts        reglas puras (pagos, tarifas, estado de cuenta, "Hoy", moneda), probadas sin base
+src/lib/db/         cliente con alcance, guardas, barrido
+src/proxy.ts        control de acceso por rol en cada petición
+prisma/             esquema, migraciones y seed de demostración
+scripts/            crear superadministrador e importar ocupación (JS plano con pg)
+```
+
+- Las páginas leen con `src/lib/queries/*`; nunca escriben.
+- Toda escritura es una Server Action en `src/server/actions/*` que pide sesión (`requireOrgUserAction`, `requireUserAction` o `requireSuperadminAction`), valida con Zod y devuelve un resultado tipado (`src/lib/action-result.ts`).
+- Una regla de negocio que se pueda escribir sin base de datos vive en `src/lib/*.ts` y tiene prueba unitaria.
+
+## Aislamiento entre arrendadoras
+
+Es el punto más fuerte del proyecto y no se debilita.
+
+- Cada tabla con datos de una arrendadora lleva `organizationId`.
+- Páginas y acciones nunca usan el cliente de Prisma directo: piden la sesión con `requireOrgUser` / `requireOrgUserAction`, que devuelven `db`, un cliente limitado a la arrendadora de la sesión ([`src/lib/db/scoped.ts`](../src/lib/db/scoped.ts)). Ese cliente impone el filtro en cada lectura, actualización y borrado, y estampa la arrendadora en cada alta: un id de otra arrendadora "no existe".
+- Las reglas del alcance están en [`src/lib/db/scope.ts`](../src/lib/db/scope.ts): cada modelo es de arrendadora (`TENANT_MODELS`), de plataforma (`PLATFORM_MODELS`) u `Organization`.
+- Lo que el cliente no cubre son las llaves foráneas que llegan del navegador en un alta (por ejemplo, el `unitId` de un contrato nuevo): las acciones las verifican antes con [`src/lib/db/guards.ts`](../src/lib/db/guards.ts).
+- La coherencia hijo-padre de arrendadora la impone la aplicación, no la base (ver mejoras opcionales, #19).
+
+Candados que impiden saltarse esto sin darse cuenta:
+
+| Candado | Qué impide |
+|---|---|
+| ESLint (`eslint.config.mjs`) | Importar `@/lib/prisma` fuera de los módulos de plataforma |
+| [`src/test/architecture.test.ts`](../src/test/architecture.test.ts) | Un modelo sin clasificar o una Server Action que no exige sesión |
+| [`src/test/actions-isolation.int.test.ts`](../src/test/actions-isolation.int.test.ts) | Que una acción toque datos de otra arrendadora con ids ajenos. Hoy lista acciones a mano y no cubre todos los módulos (#12) |
+
+SQL directo (`$executeRaw`, `scripts/import-occupancy.mjs`) queda fuera de estos candados: úsalo solo para candados o en scripts revisados.
+
+## Sesión y autorización
+
+- JWT HS256 firmado con `AUTH_SECRET` en cookie `httpOnly`, `sameSite=lax`, 7 días. `secure` lo decide `X-Forwarded-Proto` o `COOKIE_SECURE`.
+- [`src/proxy.ts`](../src/proxy.ts) decide qué rutas abre cada rol con [`src/lib/permissions.ts`](../src/lib/permissions.ts). La interfaz lee las mismas reglas para ocultar acciones.
+- `requireUser*` revalida en la base en cada petición: cuenta activa, sesión única por usuario, arrendadora no suspendida, contraseña temporal pendiente y modo soporte vigente.
+- Contraseñas con bcrypt; tokens de enlace (invitación, recuperación) guardados como SHA-256; "olvidé mi contraseña" responde igual exista o no la cuenta, con hash señuelo contra enumeración por tiempo.
+- Límite de intentos: 5 por correo o 30 por IP en 15 minutos (`src/server/auth/throttle.ts`). Riesgos conocidos en #14.
+- **Modo soporte:** un claim en el JWT del superadministrador, revalidado contra `SupportSession` en cada petición. Actúa como Administrativo, máximo 4 horas, una arrendadora a la vez, y queda en la bitácora de esa arrendadora.
+
+## Concurrencia
+
+Toda escritura que valida y luego escribe sobre un recurso compartido toma un candado `pg_advisory_xact_lock` **dentro de la transacción** y valida después de tomarlo:
+
+| Llave del candado | Dónde | Protege |
+|---|---|---|
+| `hashtext(unitId)` | `lease-rules.ts`, `bookings.ts` | Contratos y reservas empalmados en la misma unidad |
+| `hashtext('charge:' + chargeId)` | `src/server/payments-core.ts` | Pagos y aprobación de comprobantes que rebasan el cargo |
+| `hashtext('payout:' + buildingId)` | `owners.ts` | Entregas al propietario que rebasan lo pendiente |
+
+Cada candado tiene una prueba de integración que falla sin él. Una escritura concurrente nueva sigue el mismo patrón (definición de terminado en `AGENTS.md`).
+
+## Dinero y moneda
+
+- Montos en `Decimal(12,2)` en la base; la aritmética se hace en centavos.
+- Cada propiedad tiene su moneda (`Building.currency`, `MXN` por defecto, o `USD`). Todo lo que cuelga de ella usa esa moneda; no hay tipo de cambio ni conversión ([decisión 005](decisiones/005-moneda-sin-conversion.md)).
+- Un total que junta propiedades nunca suma monedas distintas: muestra una cifra por moneda (`MoneyByCurrency` en `src/lib/currency.ts`, `<Amounts>` en la interfaz).
+- La moneda de una propiedad no cambia una vez que tiene movimientos.
+- En pantalla, todo monto usa `<Amount>` ([`DESIGN.md`](../DESIGN.md) §5).
+
+## Fechas y zona horaria
+
+- "Hoy" sale de `startOfToday()` en `src/lib/payments.ts`, que usa la hora local del proceso. La imagen Docker no define `TZ`, así que en producción "hoy" es el día UTC: en México, de 18:00 a 24:00 el sistema ya vive en el día siguiente.
+- Lo usan el barrido, "Hoy", pagos, comprobantes, entregas, contratos y tareas.
+- Decisión aprobada: paliativo `TZ=America/Mexico_City` en el contenedor y después zona por arrendadora (`Organization.timeZone`) con pruebas de borde ([decisión 009](decisiones/009-zona-horaria-por-arrendadora.md)). Actualiza esta sección cuando se integre.
+- Las horas que ve el usuario se pintan en la zona del navegador con `LocalTime`.
+
+## Procesos periódicos
+
+No hay cron. Un barrido perezoso ([`src/lib/db/sweep.ts`](../src/lib/db/sweep.ts)) termina contratos vencidos y marca cargos vencidos al abrir el panel o el portal, como máximo una vez por hora por arrendadora (`Organization.lastSweepAt`). Ver [decisión 003](decisiones/003-barrido-perezoso.md). Generar cargos o mandar recordatorios a hora fija exigiría un proceso programado (#4).
+
+## Archivos
+
+Logos, comprobantes y fotos se guardan como data URL en columnas `text` (hasta ~1 MB; los comprobantes se reescalan en el navegador con `src/lib/images.ts`). Las fotos de comprobantes y entregas se sirven por rutas con permiso en lugar de viajar en la página. Es temporal: se moverán a almacenamiento S3 compatible ([decisión 004](decisiones/004-imagenes-en-base-temporal.md), #9). Mientras tanto, no selecciones columnas de imagen en consultas de listas.
+
+## Identidad del producto y marca
+
+- El producto (`APP` en `src/lib/app.ts`) se configura con `NEXT_PUBLIC_APP_*`, que se incrustan al compilar: cambiarlas exige volver a compilar la imagen.
+- La marca de cada arrendadora vive en `Organization` y se inyecta como variables CSS en el render de servidor (`src/lib/brand.ts`). Ningún componente conoce el color de marca. Detalle en [`DESIGN.md`](../DESIGN.md) §2.
+
+## Despliegue
+
+Imagen Docker multietapa con salida `standalone`, migraciones al arrancar (`prisma migrate deploy`) y PostgreSQL en el mismo Compose. Encabezados de seguridad en `next.config.ts` (CSP sin nonces con `'unsafe-inline'`, `X-Frame-Options`, `nosniff`). Procedimientos en [`operacion.md`](operacion.md).
+
+## Cambios previstos
+
+| Cambio | Issue |
+|---|---|
+| Zona horaria por arrendadora | [decisión 009](decisiones/009-zona-horaria-por-arrendadora.md) |
+| Archivos fuera de la base | #9 |
+| Prueba de aislamiento exhaustiva | #12 |
+| `Cascade` → `Restrict` en historial financiero | #15 |
+| Paginación | #16 |
+| Pruebas de extremo a extremo | #17 |
+| Aislamiento en la base (FK compuestas o RLS), exclusión de reservas, CSP con nonces | #19 |
